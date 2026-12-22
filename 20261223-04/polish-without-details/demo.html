@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>改约消息 · 本地填回日期</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #1b2b2a;
+    --muted: #556563;
+    --jade: #006856;
+    --line: #d6dfdb;
+    --wash: #eef6f2;
+    --gutter: clamp(13px, 4vw, 22px);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background: #f4f5f2;
+  }
+  * { box-sizing: border-box }
+  body, h1, h2, p { margin: 0 }
+  main { max-width: 580px; margin: 0 auto; padding: 0 var(--gutter) 14px; background: white; min-height: 100vh }
+  button, input, textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 9px; background: white }
+  button { font-weight: 600; font-size: 15px; padding: 8px 12px; cursor: pointer; touch-action: manipulation; white-space: nowrap }
+  button:hover { background: #f5f8f6 }
+  button:active { background: var(--wash) }
+  :focus-visible { outline: 3px solid #258f82; outline-offset: 1px }
+  input, textarea { display: block; width: 100%; font-size: 17px; padding: 8px 11px; appearance: none; box-shadow: none }
+  input { font-weight: 550; height: 40px }
+  textarea { resize: vertical; min-height: 112px; line-height: 1.42 }
+  header, .row, h1, nav button { display: flex; align-items: center; gap: 8px }
+  header, .row { justify-content: space-between }
+  header { min-height: 51px; font-size: 13px; color: var(--muted) }
+  h1 { color: var(--ink); font-size: 20px; letter-spacing: .02em }
+  svg { color: var(--jade) }
+  header span { padding: 2px 7px; border-radius: 5px; background: #f3f4f1; font-size: 12px; font-weight: 500; color: var(--muted) }
+  nav { display: flex; border-bottom: 1px solid var(--line) }
+  nav button { flex: 1; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 7px 0 10px; color: var(--muted); justify-content: center; gap: 6px }
+  nav span { display: inline-grid; place-items: center; font-size: 13px; width: 20px; height: 20px; border-radius: 50%; background: #eef0ed }
+  nav [aria-pressed=true] { color: var(--jade); border-color: var(--jade) }
+  nav [aria-pressed=true] span, .primary { background: var(--jade); color: white; border-color: var(--jade) }
+  .primary { padding-inline: 20px; font-size: 16px }
+  .primary:hover { background: #005545 }
+  section { padding-top: 15px }
+  .choice button, .dates label { flex: 1; min-width: 0 }
+  .choice [aria-pressed=true] { color: var(--jade); background: var(--wash); border-color: #65a498 }
+  #prompt, #result { margin: 11px 0 13px; padding: 12px 15px; border-radius: 9px; overflow-wrap: anywhere }
+  #prompt { background: #f6f6f3; font-size: 17px; line-height: 1.62; user-select: text }
+  .muted, #copyNote, #checkNote, #error { font-size: 14px; color: var(--muted); margin-top: 10px }
+  #copyNote { margin: 0; font-size: 15px }
+  .dates { gap: 14px }
+  label { display: block; font-size: 15px; font-weight: 600 }
+  label small { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 6px }
+  input, textarea { margin-top: 5px; font-weight: 400 }
+  label[for=reply], .actions { margin-top: 12px }
+  .actions { justify-content: flex-start }
+  .actions .primary { margin-left: auto }
+  #error { color: #a53220; font-weight: 600 }
+  h2 { font-size: 17px }
+  #result { font-size: 20px; line-height: 1.58; background: var(--wash); border-left: 3px solid var(--jade); border-radius: 2px 9px 9px 2px }
+  mark { color: var(--jade); background: transparent; font-weight: 700; white-space: nowrap }
+  #revise { border: 0; color: var(--jade); padding: 4px 2px }
+  #review { margin-top: 4px; font-size: 16px }
+  .rule { border-top: 1px solid var(--line); padding-top: 9px }
+  @media (max-width: 410px) {
+    nav button { font-size: 14px; gap: 4px }
+    nav span { width: 17px; height: 17px; font-size: 12px }
+    header { font-size: 12px }
+    button { padding-inline: 8px; font-size: 14px }
+    .primary { padding-inline: 12px }
+    #result { font-size: 18px; padding: 11px 12px }
+    #prompt { font-size: 16px; padding: 11px 12px }
+    label { font-size: 14px }
+    textarea { min-height: 120px; font-size: 16px }
+    #copyNote { font-size: 14px }
+  }
+  @media (min-width: 600px) {
+    main { margin-block: 5vh; min-height: 0; padding-bottom: 24px; border-radius: 16px; box-shadow: 0 6px 22px #24372e0b }
+    section { padding-top: 20px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2.5" y="4.5" width="19" height="17" rx="3"/>
+        <path d="M7 2v5m10-5v5M3 9.5h18M7.5 15.5h9m-3-3 3 3-3 3"/>
+      </svg>
+      改约消息<span>自编示例</span>
+    </h1>
+    离线使用 · 不代发
+  </header>
+  <nav aria-label="改约步骤">
+    <button id="askTab" aria-controls="ask" aria-pressed="false"><span>1</span>给 AI 的话</button>
+    <button id="editTab" aria-controls="edit" aria-pressed="false"><span>2</span>贴回正文</button>
+    <button id="resultTab" aria-controls="output" aria-pressed="true"><span>3</span>检查结果</button>
+  </nav>
+  <section id="ask" aria-label="给 AI 的话" hidden>
+    <div class="row choice">
+      <button id="firstAsk" aria-pressed="true">原问 · 等我确认</button>
+      <button id="nextAsk" aria-pressed="false">追问 · 有空就改</button>
+    </div>
+    <p id="prompt"></p>
+    <div class="row">
+      <p id="copyNote" role="status">别贴原信，日期留在本地。</p>
+      <button class="primary" id="copyAsk">复制问法</button>
+    </div>
+    <p class="muted rule">先在 AI 里启用本期 Skill。追问要接在原对话里。拿到回复后，点「贴回正文」。</p>
+  </section>
+  <section id="edit" aria-label="贴回正文" hidden>
+    <div class="row dates">
+      <label>原日<small>仅本地</small>
+        <input id="oldDate" value="4 月 8 日" placeholder="例 4 月 8 日" maxlength="20" autocomplete="off" spellcheck="false">
+      </label>
+      <label>想约日<small>仅本地</small>
+        <input id="newDate" value="4 月 11 日" placeholder="例 4 月 11 日" maxlength="20" autocomplete="off" spellcheck="false">
+      </label>
+    </div>
+    <label for="reply">只贴 AI 的消息段，别贴原信和核对说明。</label>
+    <textarea id="reply" rows="3" maxlength="800" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="请问能从[原日]改到[想约日]吗？"></textarea>
+    <div class="row actions">
+      <button id="firstReply">载入原答</button>
+      <button id="nextReply">载入追答</button>
+      <button class="primary" id="fill">本地填回</button>
+    </div>
+    <p id="error" role="alert" hidden></p>
+    <p id="checkNote">只认「从[原日]改到[想约日]」，两个空位各留一次。</p>
+  </section>
+  <section id="output" aria-label="检查结果">
+    <div class="row">
+      <h2>填回日期后的正文</h2>
+      <button id="revise">返回修改</button>
+    </div>
+    <p id="result" aria-live="polite"></p>
+    <h2>发前自己读一遍</h2>
+    <p id="review">对方有空位就能改，还是要等你确认？没空位怎么办？</p>
+    <p class="muted rule">本页只查空位和固定句式，不判断语义。别把结果贴回 AI。</p>
+  </section>
+  <noscript>请在浏览器中启用 JavaScript，才能在本地填回日期。</noscript>
+</main>
+<script>
+(() => {
+  "use strict";
+  const byId = id => document.getElementById(id);
+  const asks = [
+    "请用 polish-without-details 润色一条改约消息，短一点，语气客气。只问能不能从[原日]改到[想约日]，要等我确认才能动，原来的先留着。给一段能复制的正文。",
+    "如果我的要求改成「只要有空位，你们可以直接改，不必再等我确认。没有空位就保留原来的」。这条消息怎么写？"
+  ];
+  const replies = [
+    "请问能从[原日]改到[想约日]吗？麻烦先保留原预约，等我确认后再改，谢谢。",
+    "我想把预约从[原日]改到[想约日]。如果当天有空位，麻烦直接帮我改，不用再等我确认。没空位就请保留原预约，谢谢。"
+  ];
+  const reply = byId("reply"), result = byId("result"), error = byId("error");
+  const tabs = [byId("askTab"), byId("editTab"), byId("resultTab")];
+  function show(index) {
+    tabs.forEach((tab, i) => {
+      tab.setAttribute("aria-pressed", String(i === index));
+      byId(tab.getAttribute("aria-controls")).hidden = i !== index;
+    });
+  }
+  tabs.forEach((tab, i) => tab.onclick = () => show(i));
+  byId("revise").onclick = () => show(1);
+
+  let question = 0;
+  function choose(index) {
+    question = index;
+    byId("prompt").textContent = asks[index];
+    byId("firstAsk").setAttribute("aria-pressed", String(index === 0));
+    byId("nextAsk").setAttribute("aria-pressed", String(index === 1));
+    byId("copyNote").textContent = "别贴原信，日期留在本地。";
+  }
+  byId("firstAsk").onclick = () => choose(0);
+  byId("nextAsk").onclick = () => choose(1);
+  byId("copyAsk").onclick = async () => {
+    const index = question;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(asks[index]);
+      copied = true;
+    } catch {
+      if (question !== index || byId("ask").hidden) return;
+      const range = document.createRange();
+      range.selectNodeContents(byId("prompt"));
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand("copy"); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    if (question === index) byId("copyNote").textContent =
+      copied ? "问法已复制，不含日期。" : "请手动复制上方问法。";
+  };
+
+  function clearResult() {
+    result.textContent = "";
+    byId("resultTab").disabled = true;
+    error.hidden = true;
+    error.textContent = "";
+    byId("checkNote").hidden = false;
+  }
+  for (const id of ["oldDate", "newDate", "reply"]) byId(id).oninput = clearResult;
+  function load(index) {
+    clearResult();
+    reply.value = replies[index];
+    reply.scrollTop = 0;
+  }
+  byId("firstReply").onclick = () => load(0);
+  byId("nextReply").onclick = () => load(1);
+  function stop(message) {
+    byId("checkNote").hidden = true;
+    error.hidden = false;
+    error.textContent = message;
+  }
+  function dateValue(id) {
+    const value = byId(id).value.normalize("NFKC").trim();
+    const parts = /^(\d{1,2})\s*月\s*(\d{1,2})\s*日$/.exec(value);
+    if (!parts) return "";
+    const month = Number(parts[1]), day = Number(parts[2]);
+    const days = [0,31,29,31,30,31,30,31,31,30,31,30,31];
+    if (!days[month] || !day || day > days[month]) return "";
+    return month + " 月 " + day + " 日";
+  }
+  function fill() {
+    clearResult();
+    const oldDay = dateValue("oldDate"), newDay = dateValue("newDate");
+    if (!oldDay || !newDay) return stop("请填有效月日，如 4 月 8 日。年份请自行核对。");
+    if (oldDay === newDay) return stop("原日和想约日相同，请先核对日期。");
+    const text = reply.value.trim();
+    if (!text || /[\r\n]/.test(text)) return stop("请只贴一段消息正文，别带核对说明。");
+    const a = "[原日]", b = "[想约日]";
+    const countA = text.split(a).length - 1, countB = text.split(b).length - 1;
+    if (countA > 1 || countB > 1) return stop("空位重复了。[原日] 和 [想约日] 各留一次。");
+    const rest = text.replace(a, "").replace(b, "");
+    if (/[\[\]【】〔〕［］〈〉<>{}｛｝]/.test(rest)) return stop("有多余或写错的空位，只保留 [原日] 和 [想约日]。");
+    if (!countA || !countB) return stop("漏了空位。请保留 [原日] 和 [想约日] 各一次。");
+    if (text.indexOf(a) > text.indexOf(b)) return stop("日期方向可能写反了，请核对「从[原日]改到[想约日]」。");
+    if (!/从\s*\[原日\]\s*改到\s*\[想约日\]/.test(text)) return stop("无法判断方向。请改成「从[原日]改到[想约日]」。");
+    const [before, remaining] = text.split(a);
+    const [between, after] = remaining.split(b);
+    function highlight(value) {
+      const mark = document.createElement("mark");
+      mark.textContent = value;
+      return mark;
+    }
+    result.append(before, highlight(oldDay), between, highlight(newDay), after);
+    byId("resultTab").disabled = false;
+    show(2);
+  }
+  byId("fill").onclick = fill;
+  choose(0);
+  load(0);
+  fill();
+})();
+</script>
+</body>
+</html>
