@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>巨嘴鸟 · 起稿练习</title>
+<style>
+*{box-sizing:border-box}
+:root{--clay:#9c412f;--ink:#312f2a;--line:#e3dfd5}
+body{margin:0;background:#f9f8f5;color:var(--ink);font:15px/1.3 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:830px;margin:0 auto;display:flex;flex-direction:column;align-items:center;padding:6px 9px;gap:6px}
+nav,footer{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%;max-width:700px}
+button{cursor:pointer;font:inherit;font-weight:500;color:var(--ink);white-space:nowrap;padding:0 3px;min-height:36px;border:1px solid transparent;border-radius:8px;background:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+nav{border-bottom:1px solid var(--line);padding-bottom:4px}
+nav button[aria-pressed=true],#overlay[aria-pressed=true]{background:var(--clay);color:#fff;font-weight:600}
+button:disabled{color:#99958e;cursor:default}
+button:focus-visible{outline:2px solid var(--clay);outline-offset:1px}
+#paper{position:relative;width:min(100%, max(300px, (100vh - 155px) / .7));aspect-ratio:10/7;overflow:hidden;border-radius:6px;background:#fffdf7;box-shadow:0 0 0 1px #ded8cb}
+#paper>svg{display:block;width:100%;height:100%;position:absolute;inset:0;user-select:none;-webkit-user-select:none}
+#paper>svg[hidden],g[hidden]{display:none}
+#ref,#guides{pointer-events:none}
+#pad{z-index:3;cursor:crosshair;touch-action:none;-webkit-touch-callout:none}
+#pad .pen{stroke:#ae3925;stroke-linecap:round;stroke-linejoin:round;stroke-width:4;fill:none}
+section{width:100%;height:42px;display:flex;flex-direction:column;justify-content:center;text-align:center;line-height:1.45}
+strong{font-size:16px;font-weight:600}
+small{font-size:14px;color:#685e52}
+footer{grid-template-columns:1.16fr 1.15fr 1fr 1fr;gap:6px}
+footer button{background:white;border:1px solid var(--line)}
+#overlay{color:var(--clay);border-color:#be8271}
+@media(max-width:374px){main{padding-inline:5px}button,small{font-size:13px}strong{font-size:14px}section{height:auto;min-height:42px}}
+</style>
+<main>
+<nav aria-label="练习步骤">
+<button id="original">原图</button><button id="locate">定位</button><button id="shapes">大形</button><button id="outline">轮廓</button><button id="blank">空白</button>
+</nav>
+<div id="paper">
+<svg id="ref" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" width="600" height="420" role="img" aria-label="枝头的巨嘴鸟，原创造型练习">
+<rect width="600" height="420" fill="#fffdf7"/>
+<path d="M86 347 Q267 320 467 314 M365 318 Q403 311 425 283" fill="none" stroke="#815035" stroke-width="12" stroke-linecap="round"/>
+<path d="M393 309 Q382 269 437 253 Q435 289 393 309 M433 314 Q458 277 511 296 Q485 330 433 314" fill="#53836d"/>
+<path d="M216 279 Q220 312 203 327 L220 325 L231 331 M272 276 Q285 304 260 321 L278 319 L291 325" stroke="#857266" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M157 222 L40 358 Q49 376 69 377 L198 278Z" fill="#152633"/>
+<path d="M147 248 L73 381 Q91 392 109 388 L205 270Z" fill="#233946"/>
+<path d="M150 251 L137 283 Q149 300 172 296 L192 278Z" fill="#d84432"/>
+<path d="M116 251 C150 188 151 120 190 77 C222 41 296 44 321 103 C350 168 341 256 293 290 C244 324 169 298 116 251Z" fill="#172c3a"/>
+<path d="M267 94 C295 81 320 97 333 137 Q353 215 297 228 C258 237 228 192 231 150 C232 123 245 103 267 94Z" fill="#ffda65"/>
+<path d="M216 138 C222 78 286 65 310 91 L315 146 C281 149 299 206 267 213 C245 198 210 170 216 138Z" fill="#fff9e6"/>
+<circle cx="263" cy="116" r="21" fill="#58aaa8"/>
+<circle cx="263" cy="116" r="12" fill="#15212e"/>
+<circle cx="267" cy="111" r="4" fill="white"/>
+<path d="M310 85 C397 37 538 41 560 142 Q550 173 524 187 C474 150 394 169 310 150Z" fill="#f59c29"/>
+<path d="M310 132 Q409 114 540 152 L524 187 C474 150 394 169 310 150Z" fill="#e96235"/>
+<path d="M482 62 C525 74 553 103 560 142 Q550 173 524 187 Q502 172 481 169 Q533 118 482 62Z" fill="#26303b"/>
+<path d="M313 131 Q422 113 520 150" stroke="#773f2a" stroke-width="3" fill="none"/>
+<path d="M310 85 L310 150 Q299 147 298 122 Q298 98 310 85" fill="#172c3a"/>
+<path d="M122 248 C179 166 175 133 228 165 C263 184 249 246 186 269 Q146 280 122 248Z" fill="#26485c"/>
+<path d="M146 242 Q182 238 209 201 M165 254 Q200 244 214 223" fill="none" stroke="#53778a" stroke-width="5" stroke-linecap="round"/>
+</svg>
+
+<svg viewBox="0 0 600 420" id="guides" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<g id="marks" stroke="#9c412f" stroke-width="2">
+<path d="M40 59V358 M310 59V150 M560 59V142" stroke-dasharray="5 6"/>
+<path d="M310 55V44 M310 49H560 M560 55V44 M40 378V391 M40 385H560 M560 378V391"/>
+<g font-size="22" font-weight="600" fill="#85311f" text-anchor="middle" stroke="#fffdf7" stroke-width="6" paint-order="stroke">
+<text x="435" y="35">嘴宽 250</text><text x="300" y="377">尾到嘴尖 520</text>
+<text x="81" y="334">尾端</text><text x="267" y="124">嘴根</text><text x="540" y="181">嘴尖</text>
+</g>
+<path stroke-width="4" d="M310 85V150"/>
+<g fill="#a33a23" stroke="#fffdf7" stroke-width="3"><circle cx="40" cy="358" r="6"/><circle cx="310" cy="85" r="6"/><circle cx="310" cy="150" r="6"/><circle cx="560" cy="142" r="6"/></g>
+</g>
+<g id="masses" stroke-width="4" stroke="#5b625f">
+<path d="M158 218L40 358L105 390L200 276Z" fill="#6f887d" fill-opacity=".1"/>
+<path d="M116 251Q181 -19 307 80Q368 189 300 284Q222 338 116 251Z" fill="#6f887d" fill-opacity=".1"/>
+<path d="M310 85Q509 11 560 142L524 187L310 150Z" fill="#ad5b39" fill-opacity=".09" stroke="#a3422d"/>
+<g fill="#5b625f" stroke="none" text-anchor="middle" font-size="27" font-weight="600">
+<text x="235" y="195">1 身体</text><text x="426" y="125" fill="#a3422d">2 嘴</text><text x="89" y="288">3 尾</text>
+</g>
+</g>
+<g id="lines" stroke="#37464a" stroke-width="3.6">
+<path d="M216 279 Q220 312 203 327 L220 325 L231 331 M272 276 Q285 304 260 321 L278 319 L291 325" fill="none"/>
+<path d="M157 222 L40 358 Q49 376 69 377 L198 278Z" fill="#fffdf7"/>
+<path d="M147 248 L73 381 Q91 392 109 388 L205 270Z" fill="#fffdf7"/>
+<path d="M150 251 L137 283 Q149 300 172 296 L192 278Z" fill="#fffdf7"/>
+<path d="M116 251 C150 188 151 120 190 77 C222 41 296 44 321 103 C350 168 341 256 293 290 C244 324 169 298 116 251Z" fill="#fffdf7"/>
+<path d="M310 85 C397 37 538 41 560 142 Q550 173 524 187 C474 150 394 169 310 150Z" fill="#fffdf7" stroke="#a3422d"/>
+<path d="M122 248 C179 166 175 133 228 165 C263 184 249 246 186 269 Q146 280 122 248Z" fill="#fffdf7" stroke-width="2.5"/>
+<circle cx="263" cy="116" r="21" stroke-width="2.5"/>
+</g>
+</svg>
+<svg id="pad" viewBox="0 0 600 420" aria-label="用手指或鼠标在这里画草稿">
+<rect width="600" height="420" fill="transparent" pointer-events="all"/><g id="drawing"></g>
+</svg>
+</div>
+<section aria-live="polite"><strong id="tip"></strong><small id="check"></small></section>
+<footer>
+<button id="overlay" aria-pressed="false">叠图</button><button id="ink" aria-pressed="true">藏笔迹</button><button id="undo">撤销</button><button id="clear">清空</button>
+</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),pad=$('pad'),drawing=$('drawing');
+const tips={
+original:['先点尾端和嘴尖，再定嘴根。','只量鸟的左右跨度，树枝和画布留白都不算。'],
+locate:['从嘴根竖线量到嘴尖，给嘴留近一半。','横向占 250 / 520 ≈ 48%，别沿弧线量。'],
+shapes:['先圈身体，向右接大嘴，左下添尾。','看嘴尖，比嘴根下端略高。'],
+outline:['沿大形连外轮廓，最后补眼睛和翅膀。','看眼睛，圆心大约对着嘴根的中间。'],
+blank:['在空白处画一遍，再点「叠图」。','先点嘴根和嘴尖，画完再比横向间距。']
+};
+let mode='original',overlay=false,visible=true,active=null,current=null,strokes=[];
+function update(){
+ for(const key of Object.keys(tips)) $(key).setAttribute('aria-pressed',String(mode===key));
+ $('ref').toggleAttribute('hidden',!overlay&&mode!=='original'&&mode!=='locate');
+ $('ref').style.zIndex=overlay&&mode==='outline'?'2':'0';
+ $('ref').style.opacity=overlay?'.43':mode==='locate'?'.32':'1';
+ for(const [name,id] of [['locate','marks'],['shapes','masses'],['outline','lines']]) $(id).toggleAttribute('hidden',name!==mode);
+ $('overlay').setAttribute('aria-pressed',String(overlay));
+ $('overlay').textContent=overlay?'关叠图':'叠图';
+ $('ink').setAttribute('aria-pressed',String(visible));
+ $('ink').textContent=visible?'藏笔迹':'显笔迹';
+ drawing.toggleAttribute('hidden',!visible);
+ $('undo').disabled=$('clear').disabled=!strokes.length;
+ const pair=overlay?['先看嘴根对没对，再比嘴尖。','同一比例、嘴根对齐时，嘴尖靠左就画短了。']:tips[mode];
+ $('tip').textContent=pair[0];$('check').textContent=pair[1];
+}
+function finish(){active=null;current=null;}
+for(const key of Object.keys(tips)) $(key).onclick=()=>{finish();mode=key;overlay=false;update()};
+$('overlay').onclick=()=>{overlay=!overlay;update()};
+$('ink').onclick=()=>{visible=!visible;update()};
+$('undo').onclick=()=>{finish();const last=strokes.pop();if(last)last.remove();update()};
+$('clear').onclick=()=>{finish();strokes=[];drawing.replaceChildren();update()};
+function point(e){
+ const b=pad.getBoundingClientRect();
+ return [((e.clientX-b.left)*600/b.width).toFixed(2),((e.clientY-b.top)*420/b.height).toFixed(2)].join(' ');
+}
+pad.addEventListener('pointerdown',e=>{
+ if(active!==null||e.button>0)return;
+ e.preventDefault();active=e.pointerId;visible=true;
+ try{pad.setPointerCapture(active)}catch{}
+ const p=point(e);
+ current=document.createElementNS('http://www.w3.org/2000/svg','path');
+ current.setAttribute('class','pen');current.setAttribute('d','M'+p+' L'+p);
+ drawing.appendChild(current);strokes.push(current);update();
+});
+function extend(e){
+ if(active!==e.pointerId||!current)return;
+ current.setAttribute('d',current.getAttribute('d')+' L'+point(e));
+}
+pad.addEventListener('pointermove',extend);
+pad.addEventListener('pointerup',e=>{if(active===e.pointerId){extend(e);finish()}});
+for(const ev of ['pointercancel','lostpointercapture'])pad.addEventListener(ev,e=>{if(active===e.pointerId)finish()});
+update();
+</script>
+</html>
