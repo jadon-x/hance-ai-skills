@@ -1,0 +1,351 @@
+{
+  "note": "虚构名片。A 初次打开，随后将 profiles[7] 从小北改为阿梨。B 普通刷新，C 强制重读，D 再普通刷新。四次在同一进程连续完成。",
+  "scope": "完整跟踪这三个文件内每次 get_card 的同步调用和返回。每行依次为文件、函数、行号、事件、可选参数或返回值。只代表这次本地运行。",
+  "source": {
+    "card.py": "from names import display_name\n\ndef get_card(uid, fresh=False):\n    name = display_name(uid, fresh)\n    return \"你好，\" + name\n",
+    "names.py": "from notebook import read_name\nsaved = {}\n\ndef display_name(uid, fresh):\n    if not fresh and uid in saved:\n        return saved[uid]\n    value = read_name(uid)\n    saved[uid] = value\n    return value\n",
+    "notebook.py": "profiles = {7: \"小北\"}\n\ndef read_name(uid):\n    return profiles[uid]\n\ndef rename(uid, name):\n    profiles[uid] = name\n"
+  },
+  "requests": [
+    {
+      "id": "A",
+      "input": {
+        "uid": 7,
+        "fresh": false
+      },
+      "events": [
+        [
+          "card.py",
+          "get_card",
+          3,
+          "call",
+          {
+            "uid": 7,
+            "fresh": false
+          }
+        ],
+        [
+          "card.py",
+          "get_card",
+          4,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          4,
+          "call",
+          {
+            "uid": 7,
+            "fresh": false
+          }
+        ],
+        [
+          "names.py",
+          "display_name",
+          5,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          7,
+          "line"
+        ],
+        [
+          "notebook.py",
+          "read_name",
+          3,
+          "call",
+          {
+            "uid": 7
+          }
+        ],
+        [
+          "notebook.py",
+          "read_name",
+          4,
+          "line"
+        ],
+        [
+          "notebook.py",
+          "read_name",
+          4,
+          "return",
+          "小北"
+        ],
+        [
+          "names.py",
+          "display_name",
+          8,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          9,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          9,
+          "return",
+          "小北"
+        ],
+        [
+          "card.py",
+          "get_card",
+          5,
+          "line"
+        ],
+        [
+          "card.py",
+          "get_card",
+          5,
+          "return",
+          "你好，小北"
+        ]
+      ],
+      "result": "你好，小北"
+    },
+    {
+      "id": "B",
+      "input": {
+        "uid": 7,
+        "fresh": false
+      },
+      "events": [
+        [
+          "card.py",
+          "get_card",
+          3,
+          "call",
+          {
+            "uid": 7,
+            "fresh": false
+          }
+        ],
+        [
+          "card.py",
+          "get_card",
+          4,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          4,
+          "call",
+          {
+            "uid": 7,
+            "fresh": false
+          }
+        ],
+        [
+          "names.py",
+          "display_name",
+          5,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          6,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          6,
+          "return",
+          "小北"
+        ],
+        [
+          "card.py",
+          "get_card",
+          5,
+          "line"
+        ],
+        [
+          "card.py",
+          "get_card",
+          5,
+          "return",
+          "你好，小北"
+        ]
+      ],
+      "result": "你好，小北"
+    },
+    {
+      "id": "C",
+      "input": {
+        "uid": 7,
+        "fresh": true
+      },
+      "events": [
+        [
+          "card.py",
+          "get_card",
+          3,
+          "call",
+          {
+            "uid": 7,
+            "fresh": true
+          }
+        ],
+        [
+          "card.py",
+          "get_card",
+          4,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          4,
+          "call",
+          {
+            "uid": 7,
+            "fresh": true
+          }
+        ],
+        [
+          "names.py",
+          "display_name",
+          5,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          7,
+          "line"
+        ],
+        [
+          "notebook.py",
+          "read_name",
+          3,
+          "call",
+          {
+            "uid": 7
+          }
+        ],
+        [
+          "notebook.py",
+          "read_name",
+          4,
+          "line"
+        ],
+        [
+          "notebook.py",
+          "read_name",
+          4,
+          "return",
+          "阿梨"
+        ],
+        [
+          "names.py",
+          "display_name",
+          8,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          9,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          9,
+          "return",
+          "阿梨"
+        ],
+        [
+          "card.py",
+          "get_card",
+          5,
+          "line"
+        ],
+        [
+          "card.py",
+          "get_card",
+          5,
+          "return",
+          "你好，阿梨"
+        ]
+      ],
+      "result": "你好，阿梨"
+    },
+    {
+      "id": "D",
+      "input": {
+        "uid": 7,
+        "fresh": false
+      },
+      "events": [
+        [
+          "card.py",
+          "get_card",
+          3,
+          "call",
+          {
+            "uid": 7,
+            "fresh": false
+          }
+        ],
+        [
+          "card.py",
+          "get_card",
+          4,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          4,
+          "call",
+          {
+            "uid": 7,
+            "fresh": false
+          }
+        ],
+        [
+          "names.py",
+          "display_name",
+          5,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          6,
+          "line"
+        ],
+        [
+          "names.py",
+          "display_name",
+          6,
+          "return",
+          "阿梨"
+        ],
+        [
+          "card.py",
+          "get_card",
+          5,
+          "line"
+        ],
+        [
+          "card.py",
+          "get_card",
+          5,
+          "return",
+          "你好，阿梨"
+        ]
+      ],
+      "result": "你好，阿梨"
+    }
+  ]
+}

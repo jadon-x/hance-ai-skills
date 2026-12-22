@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>名片里的名字从哪来？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#232322;font:14px/1.5 system-ui,"PingFang SC",sans-serif;background:white;--red:#a43d2b;--hint:#66635f;--pale:#fff5f1;--edge:#ddd9d5}main{max-width:620px;margin:0 auto;padding:14px clamp(12px,3.4vw,20px) 28px}
+header,.row,.meta,.foot{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+h1{font-size:clamp(17px,4.6vw,22px);margin:0;letter-spacing:-.03em}small,.muted{color:var(--hint);font-size:12px}
+nav,#flow{display:flex;gap:5px;margin:12px 0}button{cursor:pointer;background:white;color:inherit;border:1px solid var(--edge);font:inherit;border-radius:6px;padding:0;min-width:0}button:hover{background:#f9f7f4;border-color:#8b817a}button:focus-visible,summary:focus-visible{outline:2px solid var(--red);outline-offset:2px}nav button{flex:1;font-weight:550;font-size:clamp(12px,3.16vw,15px);min-height:37px}nav button[aria-pressed=true]{background:#292826;color:white;border-color:#292826}
+#result{font-size:25px;letter-spacing:-.03em}#params{font:13px ui-monospace,Menlo,monospace;color:var(--hint)}
+#reason{margin:3px 0 12px;font-size:14px}#flow{gap:0;margin:6px 0 12px;align-items:center}#flow button{flex:1;font-size:clamp(12px,3.15vw,15px);line-height:1.4;padding:8px 0}#flow b,#flow span{display:block}#flow span{font-size:12px;color:var(--hint);margin-top:2px}#flow i{font-style:normal;color:#77726c;font-size:13px;text-align:center;min-width:14px}#flow button[aria-pressed=true],#raw button[aria-pressed=true]{border-color:var(--red);background:var(--pale);color:var(--red)}#flow button[aria-pressed=true] span{color:inherit;font-weight:650}
+#detail{border:1px solid var(--edge);border-radius:8px;padding:11px 13px 10px}#loc{font-size:15px}#kind{color:var(--red);font-weight:650;font-size:13px}code,pre{font:14px/1.5 ui-monospace,Menlo,monospace}pre{margin:7px -13px;padding:8px 13px;background:#f7f6f4;white-space:pre-wrap;overflow-wrap:anywhere}#value{font-weight:650;font-size:15px}#what{margin-top:3px;color:#494744;font-size:13px}
+details{margin:12px 0;border-top:1px solid var(--edge);padding:9px 0 0}summary{cursor:pointer;font-weight:600}#raw button{display:block;width:100%;padding:7px 9px;text-align:left;margin-top:6px}#raw span,#raw code{display:block;overflow-wrap:anywhere}#raw code{font-size:12px}p{margin:8px 0}footer{font-size:12px;color:var(--hint);line-height:1.65}
+@media(max-width:390px){#flow i{min-width:10px;font-size:11px}#flow span{font-size:11px}nav{gap:3px}#params{font-size:11px}#result{font-size:22px}h1{width:100%}#flow button{font-size:11px}}
+</style>
+<main>
+<header><h1>名片里的名字从哪来？</h1><small>A 后改名　小北 → 阿梨</small></header>
+<nav aria-label="选择一次请求"></nav>
+<section aria-live="polite">
+<div class="row"><strong id="result"></strong><span id="params"></span></div>
+<p id="reason"></p>
+</section>
+<div class="row"><b>名字是这样传回来的</b><small>点一步，查看原句</small></div>
+<div id="flow"></div>
+<section id="detail" aria-live="polite">
+<div class="meta"><b id="loc"></b><span id="kind"></span></div>
+<pre id="line"></pre><div id="value"></div><div id="what"></div>
+</section>
+<details id="more"><summary id="count"></summary><p class="muted">点任一条查看详情。行记录只表示准备执行，返回值要看对应的返回记录。</p><div id="raw"></div></details>
+<footer><p>对照 B 和 C，分岔点都在 names.py 第 5 行。B 接着走第 6 行，C 走第 7 行。D 再走第 6 行时，缓存里已经是阿梨。</p>
+<p id="scope"></p>改名来自样例说明。记录未包含改名过程，也没有单独记录缓存写入后的快照。</footer>
+</main>
+<script type="application/json" id="sample">{"note": "虚构名片。A 初次打开，随后将 profiles[7] 从小北改为阿梨。B 普通刷新，C 强制重读，D 再普通刷新。四次在同一进程连续完成。", "scope": "完整跟踪这三个文件内每次 get_card 的同步调用和返回。每行依次为文件、函数、行号、事件、可选参数或返回值。只代表这次本地运行。", "source": {"card.py": "from names import display_name\n\ndef get_card(uid, fresh=False):\n    name = display_name(uid, fresh)\n    return \"你好，\" + name\n", "names.py": "from notebook import read_name\nsaved = {}\n\ndef display_name(uid, fresh):\n    if not fresh and uid in saved:\n        return saved[uid]\n    value = read_name(uid)\n    saved[uid] = value\n    return value\n", "notebook.py": "profiles = {7: \"小北\"}\n\ndef read_name(uid):\n    return profiles[uid]\n\ndef rename(uid, name):\n    profiles[uid] = name\n"}, "requests": [{"id": "A", "input": {"uid": 7, "fresh": false}, "events": [["card.py", "get_card", 3, "call", {"uid": 7, "fresh": false}], ["card.py", "get_card", 4, "line"], ["names.py", "display_name", 4, "call", {"uid": 7, "fresh": false}], ["names.py", "display_name", 5, "line"], ["names.py", "display_name", 7, "line"], ["notebook.py", "read_name", 3, "call", {"uid": 7}], ["notebook.py", "read_name", 4, "line"], ["notebook.py", "read_name", 4, "return", "小北"], ["names.py", "display_name", 8, "line"], ["names.py", "display_name", 9, "line"], ["names.py", "display_name", 9, "return", "小北"], ["card.py", "get_card", 5, "line"], ["card.py", "get_card", 5, "return", "你好，小北"]], "result": "你好，小北"}, {"id": "B", "input": {"uid": 7, "fresh": false}, "events": [["card.py", "get_card", 3, "call", {"uid": 7, "fresh": false}], ["card.py", "get_card", 4, "line"], ["names.py", "display_name", 4, "call", {"uid": 7, "fresh": false}], ["names.py", "display_name", 5, "line"], ["names.py", "display_name", 6, "line"], ["names.py", "display_name", 6, "return", "小北"], ["card.py", "get_card", 5, "line"], ["card.py", "get_card", 5, "return", "你好，小北"]], "result": "你好，小北"}, {"id": "C", "input": {"uid": 7, "fresh": true}, "events": [["card.py", "get_card", 3, "call", {"uid": 7, "fresh": true}], ["card.py", "get_card", 4, "line"], ["names.py", "display_name", 4, "call", {"uid": 7, "fresh": true}], ["names.py", "display_name", 5, "line"], ["names.py", "display_name", 7, "line"], ["notebook.py", "read_name", 3, "call", {"uid": 7}], ["notebook.py", "read_name", 4, "line"], ["notebook.py", "read_name", 4, "return", "阿梨"], ["names.py", "display_name", 8, "line"], ["names.py", "display_name", 9, "line"], ["names.py", "display_name", 9, "return", "阿梨"], ["card.py", "get_card", 5, "line"], ["card.py", "get_card", 5, "return", "你好，阿梨"]], "result": "你好，阿梨"}, {"id": "D", "input": {"uid": 7, "fresh": false}, "events": [["card.py", "get_card", 3, "call", {"uid": 7, "fresh": false}], ["card.py", "get_card", 4, "line"], ["names.py", "display_name", 4, "call", {"uid": 7, "fresh": false}], ["names.py", "display_name", 5, "line"], ["names.py", "display_name", 6, "line"], ["names.py", "display_name", 6, "return", "阿梨"], ["card.py", "get_card", 5, "line"], ["card.py", "get_card", 5, "return", "你好，阿梨"]], "result": "你好，阿梨"}]}</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), sample=JSON.parse(el('sample').textContent);
+const labels=['初次打开','普通刷新','强制重读','再刷新'];
+const reasons=['首次打开时从资料里读到小北，随后把名字存进缓存。','改名后仍读到缓存里的小北。这次没有重读资料。','这次跳过缓存，从资料里读到阿梨，再更新缓存。','这次也读缓存，但 C 已把里面的名字换成了阿梨。'];
+const types={call:'进入函数',line:'准备执行',return:'实际返回'};
+const params=x=>'uid='+x.uid+('fresh' in x?' · fresh='+x.fresh:'');
+const src=e=>sample.source[e[0]].split('\n')[e[2]-1];
+const btn=(parent,click)=>{const b=document.createElement('button'); b.type='button';b.onclick=click;parent.append(b);return b};
+function add(parent,tag,text){const a=document.createElement(tag);a.textContent=text;parent.append(a)}
+let req,steps;
+function mark(parent,index){Array.from(parent.querySelectorAll('button')).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===index)))}
+function show(i){
+ const [f,fn,n,t,v]=req.events[i], name=req.events.find(e=>e[0]==='names.py'&&e[3]==='return')[4];
+ const notes={
+ 'card.py3':'开始为 7 号用户生成问候语。fresh 为 true 时要求重读资料。',
+ 'card.py4':'把用户编号和刷新方式交给 display_name，等它返回名字。',
+ 'card.py5':t==='return'?'把「你好，」和「'+name+'」拼在一起，交还给本次请求。':'已经取到「'+name+'」，接下来准备拼出问候语。',
+ 'names.py4':'收到 card.py 第 4 行传来的参数，接下来判断能否用缓存。',
+ 'names.py5':req.input.fresh?'要求重读资料，下一条记录转到第 7 行。':req.events[4][2]===6?'普通刷新，缓存里有 7 号用户。下一条是第 6 行。':'普通刷新，缓存里还没有 7 号用户。下一条是第 7 行。',
+ 'names.py6':t==='return'?'缓存中的名字传回 card.py 第 4 行，赋给 name。':'下一条返回记录才能确认缓存里取出的名字。',
+ 'names.py7':'把用户编号交给 read_name，等它从资料里取名字。',
+ 'names.py8':'上一步读到「'+name+'」。此行准备写入缓存，下一条到了第 9 行。',
+ 'names.py9':t==='return'?'把新读到的名字传回 card.py 第 4 行，赋给 name。':'准备把从资料里读到的名字交还给名片。',
+ 'notebook.py3':'收到 names.py 第 7 行传来的用户编号。',
+ 'notebook.py4':t==='return'?'从资料里取出名字，传回 names.py 第 7 行，赋给 value。':'准备取出 7 号用户的名字，实际读到的值见下一条。'
+ };
+ el('loc').textContent=f+' · 第 '+n+' 行';
+ el('kind').textContent=fn+' · '+types[t];
+ el('line').textContent=src(req.events[i]);
+ el('value').textContent=t==='return'?'返回值　'+v:t==='call'?'传入　'+params(v):'这条记录没有返回值';
+ el('what').textContent=notes[f+n];
+ mark(el('flow'),steps.findIndex(s=>s[0]===i));mark(el('raw'),i);
+}
+function select(k){
+ req=sample.requests[k];const a=req.events,fromBook=a.some(e=>e[0]==='notebook.py');
+ mark(document.querySelector('nav'),k);
+ el('result').textContent=req.result;el('params').textContent=params(req.input);el('reason').textContent=reasons[k];
+ steps=[[0,'进名片','用户 7'],[3,'判断',req.input.fresh?'强制重读':'普通']];
+ if(fromBook)steps.push([7,'读资料',a[7][4]],[8,'存缓存','第 8 行'],[10,'传回',a[10][4]]);
+ else steps.push([5,'读缓存',a[5][4]]);
+ steps.push([a.length-1,'拼问候','第 5 行']);
+ el('flow').replaceChildren();el('raw').replaceChildren();el('more').open=false;
+ steps.forEach(([i,title,val],j)=>{
+ if(j)add(el('flow'),'i','→');
+ const b=btn(el('flow'),()=>show(i));b.dataset.file=a[i][0];b.dataset.line=a[i][2];
+ add(b,'b',title);add(b,'span',val);
+ });
+ el('count').textContent='展开 '+req.id+' 的全部 '+a.length+' 条运行记录';
+ a.forEach((e,i)=>{
+ const [f,fn,n,t,v]=e,b=btn(el('raw'),()=>{show(i);el('detail').scrollIntoView({block:'nearest'})});
+ b.dataset.event=i+1;
+ add(b,'span',(i+1)+'　'+types[t]+'　'+f+' 第 '+n+' 行 · '+fn);
+ add(b,'code',src(e));if(t!=='line')add(b,'span',t==='call'?params(v):'返回值　'+v)
+ });
+ show(fromBook?7:5);
+}
+sample.requests.forEach((r,k)=>{const b=btn(document.querySelector('nav'),()=>select(k));b.id='req'+r.id;b.textContent=r.id+' '+labels[k]});
+el('scope').textContent=sample.note+sample.scope;
+select(1);
+</script>
+</html>
