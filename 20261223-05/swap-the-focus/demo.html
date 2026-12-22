@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>四色试画</title>
+<style>
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: white;
+  color: #262622;
+  font: 16px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+main {
+  max-width: 752px;
+  margin: auto;
+  padding: 12px clamp(12px, 3vw, 16px) 36px;
+  --gap: clamp(6px, 2vw, 12px);
+}
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px }
+h1, h2, p { margin: 0 }
+h1 { font: bold 22px/30px "Songti SC", "SimSun", serif; white-space: nowrap }
+h2 { font-size: 18px }
+p { color: #54544d; font-size: 15px }
+#hint { text-align: right }
+#paper {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 12 / 7;
+  background: #f6f5f1;
+  overflow: hidden;
+}
+#paper > svg { display: block; width: 100%; height: auto; aspect-ratio: 12 / 7 }
+#paper.mini > svg { width: min(40%, 180px) }
+#paper.mono > svg { filter: grayscale(1) }
+.row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap) }
+button, input, textarea {
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  background: white;
+  border: 1px solid #b6b6ad;
+  border-radius: 4px;
+}
+button {
+  min-height: 44px;
+  padding: 0 2px;
+  cursor: pointer;
+  font-weight: 500;
+  touch-action: manipulation;
+}
+button:active { background: #eeeee9 }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #262622; outline-offset: 2px }
+button[aria-pressed="true"], #apply { background: #262622; color: white; border-color: #262622 }
+#inks { margin: 12px 0 10px }
+#inks button { padding: 0; border: 0; background: white; color: inherit }
+#inks button:disabled { cursor: default; opacity: 1 }
+#inks span {
+  display: block;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #0002;
+}
+#inks [aria-pressed="true"] span { outline: 2px solid #262622; outline-offset: 1px }
+#sky span { background: var(--sky) }
+#sea span { background: var(--sea) }
+#sail span { background: var(--sail) }
+#sun span { background: var(--sun) }
+section { margin-top: 26px; border-top: 1px solid #deded6; padding-top: 18px }
+section p { margin-top: 6px }
+label { display: block; font-size: 15px }
+input, textarea {
+  width: 100%;
+  display: block;
+  padding: 9px;
+  font: 16px/1.5 ui-monospace, monospace;
+}
+input { margin-top: 4px }
+input[aria-invalid="true"] { border-color: #a3382c }
+#message { color: #a3382c }
+#fields, textarea, .actions { margin-top: 12px }
+textarea { resize: vertical }
+.actions { display: flex; gap: var(--gap); align-items: center }
+.actions button { padding: 0 14px; white-space: nowrap }
+#notice { margin: 0 }
+@media (max-width: 420px) {
+  h1 { font-size: 20px }
+  #hint { font-size: 14px }
+  button { font-size: 15px }
+  #fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+</style>
+</head>
+<body>
+<main id="workshop">
+  <header>
+    <h1>四色试画</h1>
+    <p id="hint" role="status">依次点两个色块，互换颜色</p>
+  </header>
+  <div id="paper">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420" role="img" aria-label="帆船驶过有太阳的海面">
+<path fill="var(--sky)" d="M0 0H720V420H0Z"/>
+<circle fill="var(--sun)" cx="532" cy="129" r="77"/>
+<g fill="var(--sea)">
+<path d="M0 285 Q68 273 139 285T280 285T420 285T560 285T720 281V420H0Z"/>
+<path d="M0 262 Q38 251 71 261T143 267Q80 273 0 268ZM545 262Q579 251 615 256T720 242V268Q661 261 620 265T545 262Z"/>
+<path d="M153 265 Q284 276 412 255L390 284L356 299H204Z"/>
+<path d="M296 54H301L298 270H293Z"/>
+<path d="M159 76 Q172 71 183 82Q194 67 207 69Q191 75 184 89Q171 78 159 76ZM105 94 Q114 91 122 97Q130 87 140 89Q127 95 123 103Q116 96 105 94Z"/>
+</g>
+<g fill="var(--sail)">
+<path d="M285 62C249 131 192 179 137 235Q202 230 283 257Z"/>
+<path d="M312 84Q362 185 435 241Q381 229 307 255Z"/>
+</g>
+<g fill="var(--sky)">
+<path d="M39 324Q104 310 158 324Q99 320 39 324ZM137 349Q238 351 282 338Q239 359 137 349ZM284 306Q365 298 416 306Q364 316 284 306ZM372 372Q444 358 501 368Q423 368 372 372ZM576 341Q631 332 700 341Q648 346 576 341ZM36 390Q58 377 130 385Q77 384 36 390Z"/>
+<path d="M466 305Q529 294 609 303L533 309ZM489 324L571 320L524 329ZM494 350L547 345L535 354Z"/>
+</g>
+</svg>
+  </div>
+  <div id="inks" class="row" role="group" aria-label="点两个色块互换颜色">
+    <button id="sky"><span></span>天空</button>
+    <button id="sea"><span></span>海面</button>
+    <button id="sail"><span></span>船帆</button>
+    <button id="sun"><span></span>太阳</button>
+  </div>
+  <div class="row" role="group" aria-label="试画视图">
+    <button id="reset">复原</button>
+    <button id="original">对照原稿</button>
+    <button id="gray">灰度</button>
+    <button id="small">缩小</button>
+  </div>
+  <section>
+    <h2>换一组原稿色</h2>
+    <p>填入四个六位色号。设为原稿后，点「复原」就回到这组颜色。</p>
+    <div class="row" id="fields">
+      <label>天空<input id="skyCode" spellcheck="false"></label>
+      <label>海面<input id="seaCode" spellcheck="false"></label>
+      <label>船帆<input id="sailCode" spellcheck="false"></label>
+      <label>太阳<input id="sunCode" spellcheck="false"></label>
+    </div>
+    <p id="message" role="alert"></p>
+    <div class="actions">
+      <button id="apply">设为新原稿</button>
+      <button id="example">恢复示例</button>
+    </div>
+  </section>
+  <section>
+    <h2><label for="codes" style="font:inherit">把当前配色交给 AI</label></h2>
+    <textarea id="codes" rows="2" readonly></textarea>
+    <div class="actions">
+      <button id="copy">复制配色</button>
+      <p id="notice" role="status"></p>
+    </div>
+    <p>这里只演练这张图，想换图时，把自己的图和对应色号一起发给 AI。</p>
+  </section>
+  <section>
+    <h2>核对灰度差</h2>
+    <p id="values"></p>
+    <p id="delta" style="font-weight:bold;font-size:17px;color:#222"></p>
+    <p>上面按 Skill 的算法估算。先把红、绿、蓝三个数分别乘 0.2126、0.7152、0.0722，再相加取整到最接近的整数。两处相减只看差多少。浏览器转灰度时，像素值可能有小幅出入。</p>
+    <p>差得越多，明暗分界越明显。它不能预测人会先看哪里。点「灰度」看轮廓，再切回彩色复查。换了天空会连海上的反光一起换，改海面也会影响船身、桅杆和飞鸟。</p>
+  </section>
+</main>
+<script>
+(() => {
+  "use strict";
+  const el = id => document.getElementById(id);
+  const roles = ["sky", "sea", "sail", "sun"];
+  const names = roles.map(id => el(id).textContent);
+  const inputs = roles.map(id => el(id + "Code"));
+  const sample = ["#F9EBCB", "#225C63", "#D9C897", "#D34B32"];
+  const start = el("hint").textContent;
+  let base, trial, selected, comparing, gray, small;
+
+  function render(hint = start) {
+    const colors = comparing ? base : trial;
+    roles.forEach((id, i) => {
+      el("workshop").style.setProperty("--" + id, colors[i]);
+      el(id).disabled = comparing;
+      el(id).setAttribute("aria-pressed", String(selected === i));
+      el(id).setAttribute("aria-label", names[i] + " " + colors[i]);
+    });
+    el("hint").textContent = comparing ? "正在看原稿，试色已保留" : hint;
+    el("original").textContent = comparing ? "返回试色" : "对照原稿";
+    el("original").setAttribute("aria-pressed", String(comparing));
+    el("gray").setAttribute("aria-pressed", String(gray));
+    el("small").setAttribute("aria-pressed", String(small));
+    el("paper").classList.toggle("mono", gray);
+    el("paper").classList.toggle("mini", small);
+    const [sky,sea,sail,sun] = colors.map(code => {
+      const [r,g,b] = code.slice(1).match(/../g).map(x => parseInt(x,16));
+      return Math.round((2126*r + 7152*g + 722*b)/10000);
+    });
+    el("values").textContent = '天空 ' + sky + '，海面 ' + sea + '，船帆 ' + sail + '，太阳 ' + sun;
+    el("delta").textContent = '帆和天差 ' + Math.abs(sail - sky) + '，太阳和天差 ' + Math.abs(sun - sky);
+    el("codes").value = colors.map((code, i) => names[i] + " " + code).join("，");
+    el("notice").textContent = "";
+  }
+
+  function reset() {
+    trial = base.slice();
+    selected = -1;
+    comparing = gray = small = false;
+    render();
+  }
+
+  function setBase(colors) {
+    base = colors;
+    inputs.forEach((input, i) => {
+      input.value = base[i];
+      input.removeAttribute("aria-invalid");
+    });
+    el("message").textContent = "";
+    reset();
+  }
+
+  roles.forEach((id, i) => {
+    el(id).onclick = () => {
+      const first = selected;
+      selected = -1;
+      if (first === i) return render();
+      if (first < 0) {
+        selected = i;
+        return render("已选" + names[i] + "，再点一块交换");
+      }
+      [trial[first], trial[i]] = [trial[i], trial[first]];
+      render(names[first] + "和" + names[i] + "已互换");
+    };
+  });
+  el("reset").onclick = reset;
+  el("original").onclick = () => {
+    comparing = !comparing;
+    selected = -1;
+    render();
+  };
+  el("gray").onclick = () => { gray = !gray; render(el("hint").textContent); };
+  el("small").onclick = () => { small = !small; render(el("hint").textContent); };
+  el("example").onclick = () => setBase(sample);
+  el("apply").onclick = () => {
+    const codes = inputs.map(input => input.value.trim().toUpperCase());
+    const invalid = codes.map(code => !/^#?[0-9A-F]{6}$/.test(code));
+    inputs.forEach((input, i) => input.setAttribute("aria-invalid", String(invalid[i])));
+    const first = invalid.indexOf(true);
+    if (first >= 0) {
+      el("message").textContent = names[first] + "色号格式有误，请填六位色号，如 #225C63。";
+      inputs[first].focus();
+      return;
+    }
+    setBase(codes.map(code => "#" + code.replace(/^#/, "")));
+  };
+  el("copy").onclick = async () => {
+    const box = el("codes");
+    const text = box.value;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      if (box.value !== text) return;
+      box.focus();
+      box.select();
+      box.setSelectionRange(0, text.length);
+      try { copied = document.execCommand("copy"); } catch {}
+    }
+    if (box.value === text) el("notice").textContent = copied ? "已复制" : "请手动复制选中的配色。";
+  };
+  setBase(sample);
+})();
+</script>
+</body>
+</html>
