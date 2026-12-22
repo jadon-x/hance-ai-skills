@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>周六去展馆 · 虚构行前练习</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#222b32;font:18px/1.35 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:504px;margin:auto;padding:10px 14px;display:grid;gap:7px}
+header,.controls,.result,.adjust{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+h1{font-size:22px;line-height:30px;margin:0}
+header span,footer,#criteria{color:#515f69}
+#criteria{line-height:24px}
+button{color:inherit;background:white;font:inherit;border:1px solid #c7d1d8;border-radius:9px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #377cb8;outline-offset:2px}
+.adjust button{width:44px;height:40px;color:#135b99;background:#f2f7fd;font-size:26px;line-height:1}
+.adjust button:disabled{opacity:.4;cursor:default}
+#extra{min-width:76px;text-align:center;font-size:20px}
+.result{border-top:1px solid #d9e0e6;padding-top:6px;line-height:31px}
+#out{font-size:22px;color:#114e82}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+nav button{padding:5px 0;display:grid;justify-items:center;line-height:24px}
+nav button[aria-pressed=true]{background:#f1f7fe;border-color:#1863a5;box-shadow:inset 0 0 0 1px #1863a5}
+nav strong{font-size:19px}
+nav b{color:#54616a}
+nav b[data-state="符合"]{color:#12674b}
+nav b[data-state="待核"]{color:#945018}
+#why{border-left:3px solid #2774b5;background:#f5f7f9;padding:6px 8px;line-height:26px;min-height:116px}
+#why b{color:#164e80}
+footer{line-height:24px}
+@media(max-width:455px){main{padding:10px}nav{grid-template-columns:repeat(2,1fr)}.result,.controls{gap:7px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>周六白天去展馆</h1><span>虚构行前练习</span></header>
+<div id="criteria">避开无灯左转、300 米内连换两条车道</div>
+<div class="controls">
+<div class="adjust">最多多花<button id="less" aria-label="少一分钟">−</button><strong id="extra"></strong><button id="more" aria-label="多一分钟">＋</button></div>
+<span id="base"></span>
+</div>
+<div class="result" aria-live="polite"><strong id="out"></strong><span id="limit"></span></div>
+<nav aria-label="点路线查看依据">
+<button id="pickA"></button><button id="pickB"></button><button id="pickC"></button><button id="pickD"></button>
+</nav>
+<div id="why" aria-live="polite"></div>
+<footer>仅据所给记录，不保证道路安全或实际用时。</footer>
+</main>
+<script>
+const routes = [
+ {id:'A',name:'东桥',min:18,left:true,change:false,notes:[
+ 'A1 左转符合，去程全程没有左转。',
+ 'A2 换道违反，出匝道后 200 米内连换两道。'
+ ]},
+ {id:'B',name:'柳巷',min:20,left:false,change:true,notes:[
+ 'B2 左转违反，唯一左转在无灯的柳巷口。',
+ 'B1 药店的灯在此前 300 米，那里走直行。',
+ 'B3 换道符合，全程没有短距离连换。'
+ ]},
+ {id:'C',name:'河堤',min:22,left:null,change:true,notes:[
+ 'C1 左转待核，去程只在河堤路转入花街。',
+ 'C2 有灯的照片拍的是回程，方向相反。',
+ 'C1 换道符合，全程不用连续换道。'
+ ]},
+ {id:'D',name:'南门',min:24,left:true,change:true,notes:[
+ 'D3 左转符合，仅两次右转，其余直行。',
+ 'D2 换道符合，本周已完工，去程不用连换。',
+ 'D1 上月施工时的 150 米连换已不适用。'
+ ]}
+];
+const ask='周六白天从河堤路左转进花街，有灯管左转吗？';
+const byId=id=>document.getElementById(id);
+const fastest=Math.min(...routes.map(r=>r.min));
+let extra=6;
+function classify(r,limit){
+ if(r.left===false||r.change===false)return '排除';
+ const pending=r.left===null||r.change===null;
+ if(r.min>limit)return pending?'超时·待核':'超时';
+ return pending?'待核':'符合';
+}
+function show(r){
+ for(const row of routes)byId('pick'+row.id).setAttribute('aria-pressed',String(row===r));
+ const box=byId('why');
+ box.replaceChildren();
+ for(const line of r.notes){
+   const p=document.createElement('div');
+   p.textContent=line;
+   box.append(p);
+ }
+ if(r.id==='C'&&r.min<=fastest+extra){
+   const q=document.createElement('b');
+   q.textContent=ask;
+   box.append(q);
+ }
+}
+function render(delta){
+ extra=Math.max(0,Math.min(99,extra+delta));
+ const limit=fastest+extra;
+ byId('less').disabled=extra===0;
+ byId('more').disabled=extra===99;
+ byId('extra').textContent=extra+' 分钟';
+ byId('base').textContent='最快 A · '+fastest+' 分钟';
+ byId('limit').textContent='上限 '+fastest+' + '+extra+' = '+limit+' 分钟';
+ const ok=routes.filter(r=>classify(r,limit)==='符合');
+ const best=ok.filter(r=>r.min===Math.min(...ok.map(t=>t.min)));
+ byId('out').textContent=best.length?'首选 '+best.map(r=>r.id+' '+r.name).join('、'):'暂无确认符合的路线';
+ for(const r of routes){
+   const btn=byId('pick'+r.id),state=classify(r,limit);
+   const label=document.createElement('strong'),minutes=document.createElement('span'),status=document.createElement('b');
+   label.textContent=r.id+' '+r.name;
+   minutes.textContent=r.min+' 分钟';
+   status.textContent=state;
+   status.dataset.state=state;
+   btn.replaceChildren(label,minutes,status);
+   btn.onclick=()=>show(r);
+ }
+ show(best[0]||routes.find(r=>classify(r,limit)==='待核')||routes.find(r=>r.left===null||r.change===null)||routes[0]);
+}
+byId('less').onclick=()=>render(-1);
+byId('more').onclick=()=>render(1);
+render(0);
+</script>
+</body>
+</html>
