@@ -1,0 +1,103 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'none';form-action 'none';base-uri 'none'">
+<title>小摊印室 · 离线摊宣排版</title>
+<style>
+*{box-sizing:border-box}body{font:17px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;margin:0;color:#242831;background:#f7f7f5}main{max-width:900px;margin:auto;padding:26px 20px 80px}h1{font:700 34px/1.1 serif;margin:6px 0 16px}p{font-size:16px;margin:8px 0 18px;color:#485058}button,input,textarea,.pick{font:inherit;color:inherit;border:1px solid #c2c3c5;border-radius:5px;background:white;padding:7px 11px;min-width:0;max-width:100%}button,.pick{cursor:pointer;font-size:16px;white-space:nowrap}button:disabled{cursor:default;opacity:.48}button:enabled:hover,.pick:hover{border-color:#a7372c}button:focus-visible,input:focus,textarea:focus{outline:2px solid #235466}.pick{background:#213b52;color:white;border-color:#213b52}.tools{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0;align-items:center}.fields{display:grid;grid-template-columns:1.15fr 1.4fr .72fr;gap:10px;margin:10px 0}.fields label{font-size:14px;color:#525761}.fields input{width:100%;display:block;margin-top:4px;color:#162834;font-size:18px}.sheets{display:grid;grid-template-columns:31.03fr 68.97fr;gap:16px;margin:17px 0 9px;align-items:center}.sheets canvas{display:block;width:100%;box-shadow:0 1px 6px #0f2a341c}#message{font-size:16px;color:#814439;min-height:24px}#sheetinfo{font-size:14px;color:#62636b}#transfer{margin:8px 0 12px}textarea{display:block;width:100%;resize:vertical;line-height:1.45;font-size:16px}summary{cursor:pointer;margin-top:16px}#file{position:absolute;clip-path:inset(100%);width:1px;height:1px}label:focus-within{outline:2px solid #235466}#state{color:#58626a;font-size:14px}#readout{color:#455360;font-size:15px}
+@media(max-width:520px){main{padding:16px 12px 50px}.fields{grid-template-columns:1fr 1fr}.fields label:nth-child(2){grid-row:2;grid-column:1/-1}.sheets{gap:7px}.tools{gap:6px}button,.pick{font-size:15px;padding:7px 8px}}
+</style></head><body><main>
+<h1>小摊印室</h1>
+<p class="hint">离线双版海报 · 一幅画，一份文案。先用内置样画试排，换自己的图时，在本机打开下载好的文件。关闭前请保存成品及文字。</p>
+<div class="tools" id="source"><label class="pick" id="choose">本机选画<input type="file" id="file" accept="image/png,image/jpeg"></label><button id="demo">试用样画</button><button id="clear">移去画稿</button><span id="state"></span></div>
+<div class="fields"><label>标题<input id="name" value="海风邮局" autocomplete="off"></label><label>时间<input id="time" value="周六下午两点" autocomplete="off"></label><label>摊位<input id="booth" value="B12" autocomplete="off"></label></div>
+<div class="sheets" id="prints"><canvas id="tall" width="1080" height="1350" aria-label="竖版海报预览"></canvas><canvas id="flat" width="1600" height="900" aria-label="横版海报预览"></canvas></div>
+<div id="sheetinfo">竖版 1080 × 1350　·　横版 1600 × 900</div>
+<div class="tools" id="actions"><button id="saveT">存竖图</button><button id="saveF">存横图</button><button id="take">取出文字</button><button id="loadText">读入文字</button></div>
+<div id="message" role="status"></div>
+<div id="transfer" hidden><div id="readout">复制给搭档前请先看完文字。读入会清空当前画稿。</div><textarea rows="3" id="copy" aria-label="交接文字"></textarea><button id="importText">确认读入并清空画稿</button> <button id="closeText">收起</button></div>
+<details><summary>用自己的画，或请朋友校对</summary>
+<p>只支持静态 PNG 和 JPEG。选画后直接改字，两个预览同时更新。请放大导出的 PNG 检查字形和署名。摊位可填区号、编号或简短地点。文字过长请缩短。比例特别狭长的画会留下空白。</p>
+<p>点“取出文字”，复制下方框内全部文字。搭档用同一份网页，点“读入文字”，粘贴后确认。核对和修改后，再点“取出文字”发回。对方不能只靠这些字还原你的画。只给搭档文字时，不要再附海报或含图的截图。网页不自动发送任何内容。</p>
+<p>每次读入都要重新选图。输入过长、缺字或格式不对时，先修正再导出。这里只做两种固定尺寸的摊宣，不提供在线协作、印刷色彩管理或字体嵌入。样画为程序绘制的虚构示例。</p></details>
+</main><script>
+const el=id=>document.getElementById(id),keys=['name','time','booth'],bg='#fff9ec',ink='#16374a',red='#ad3829'
+let art=null,kind='',stamp=0,valid=false
+const write=(id,t)=>el(id).textContent=t
+function sampleArt(){
+ const c=document.createElement('canvas');c.width=c.height=1000
+ const g=c.getContext('2d')
+ function poly(col,...pts){g.fillStyle=col;g.beginPath();pts.forEach(([x,y])=>g.lineTo(x,y));g.closePath();g.fill()}
+ function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+ function circle(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fill()}
+ rect(0,0,1000,1000,'#bcdedf');circle(340,317,179,'#e96943')
+ for(let [x,y,k] of [[670,210,1],[800,158,.7],[587,115,.58],[95,248,.55]]){g.strokeStyle=ink;g.lineWidth=10*k;g.beginPath();g.moveTo(x-55*k,y);g.quadraticCurveTo(x-25*k,y-8*k,x,y+18*k);g.quadraticCurveTo(x+20*k,y-12*k,x+53*k,y-11*k);g.stroke()}
+ poly('#75a7ab',[0,448],[250,515],[535,477],[1000,522],[1000,990],[0,990])
+ rect(0,525,1000,475,'#398494')
+ poly('#28566c',[0,433],[210,539],[0,590])
+ for(let [x,y,k] of [[266,610,1.05],[130,682,.5]]){poly(bg,[x,y],[x,y-167*k],[x-97*k,y]);poly('#efbc83',[x+8,y],[x+8,y-113*k],[x+82*k,y]);poly(ink,[x-109*k,y+8],[x+99*k,y+8],[x+65*k,y+31*k],[x-80*k,y+31*k])}
+ poly(ink,[482,775],[589,608],[784,562],[1000,471],[1000,899])
+ for(let i=0;i<5;i++){let y=325+54*i,x=654-i*7;poly(i%2?'#cb4830':bg,[x,y],[1480-x,y],[1487-x,y+55],[x-7,y+55])}
+ rect(694,248,92,74,ink);rect(707,261,66,48,'#f7c583');rect(631,316,218,16,ink);rect(734,156,11,72,ink);poly('#b03926',[656,251],[740,197],[825,251]);rect(720,531,40,64,ink);rect(730,436,22,29,ink)
+ for(let i=0;i<5;i++){let y=687+68*i;g.fillStyle=['#e0f0e3','#237887','#f9efd2','#225467',ink][i];g.beginPath();g.moveTo(0,1010);g.lineTo(0,y);for(let j=0;j<6;j++){let x=j*200;g.bezierCurveTo(x+65,y-71,x+121,y+48,x+200,y)}g.lineTo(1200,1040);g.fill()}
+ g.fillStyle=bg;g.font='italic bold 39px serif';g.textAlign='right';g.fillText('Mori · 07',968,978)
+ return c
+}
+function values(){return Object.fromEntries(keys.map(k=>[k,el(k).value.trim()]))}
+function check(o){return keys.every((k,i)=>typeof o[k]==='string'&&o[k].trim().length>0&&Array.from(o[k]).length<=[11,18,7][i]&&!/[\x00-\x1f]/.test(o[k]))}
+function sheet(id,o){
+ const c=el(id),t=c.getContext('2d'),flat=id==='flat',w=c.width,h=c.height
+ const fill=(x,y,a,b,k)=>{t.fillStyle=k;t.fillRect(x,y,a,b)}
+ const text=(s,x,y,size,m,col=ink,weight=700,f='sans-serif')=>{let n=size;do{t.font=weight+' '+n+'px '+f;n--}while(t.measureText(s).width>m&&n>=20);t.fillStyle=col;t.fillText(s,x,y,m)}
+ fill(0,0,w,h,bg)
+ const box=flat?[50,50,800,800]:[52,52,976,914]
+ const [x,y,b,d]=box
+ fill(x,y,b,d,'#e4e7df')
+ if(art){const s=Math.min(b/art.width,d/art.height),iw=art.width*s,ih=art.height*s;t.drawImage(art,x+(b-iw)/2,y+(d-ih)/2,iw,ih)}
+ else{text('等你放画',x+46,y+d/2,70,b-92,'#65716a')}
+ if(flat){
+  fill(909,56,625,9,ink);text('POP-UP    /    MARKET',912,145,35,605,red);text(o.name,900,342,138,640,ink,800,'serif');text(o.time,909,468,66,623)
+  fill(910,552,622,4,ink);text('摊位',912,659,48,212,red);text(o.booth,903,823,164,635,red,800)
+ }else{
+  fill(52,998,976,7,ink);text(o.name,48,1152,132,636,ink,800,'serif');text(o.time,55,1272,67,635)
+  fill(710,1054,4,218,ink);text('摊位',748,1101,45,276,red);text(o.booth,740,1268,147,290,red,800)
+ }
+}
+function paint(){
+ const data=values();valid=check(data)
+ const shown=valid?data:{name:'请改文字',time:'',booth:''}
+ sheet('tall',shown);sheet('flat',shown)
+ write('state',art?kind+' · '+art.width+' × '+art.height:'画框为空')
+ el('saveT').disabled=el('saveF').disabled=!valid||!art
+ el('take').disabled=!valid
+ write('message',!valid?'请填齐三项。标题最多 11 字，时间 18 字，摊位 7 字。':!art?'选画后才能导出。':'两版摊位均为 '+data.booth+'　·　可分别保存 PNG')
+}
+function replaceArt(img,title){stamp++;if(art&&art.close)art.close();art=img;kind=title;el('file').value='';paint()}
+el('demo').onclick=()=>replaceArt(sampleArt(),'程序样画')
+el('clear').onclick=()=>replaceArt(null,'')
+keys.forEach(k=>el(k).oninput=()=>{el('transfer').hidden=true;el('copy').value='';paint()})
+el('file').onchange=async()=>{
+ const f=el('file').files[0];if(!f)return
+ replaceArt(null,'');const mark=stamp
+ try{
+  if(!['image/png','image/jpeg'].includes(f.type)||f.size>20*1024*1024)throw Error()
+  let img=await createImageBitmap(f)
+  if(mark!==stamp){img.close();return}
+  replaceArt(img,'本机画稿')
+ }catch{if(mark===stamp)write('message','请换用可打开的 PNG 或 JPEG 文件，最多 20 MB。')}
+}
+el('take').onclick=()=>{el('transfer').hidden=false;el('copy').value=JSON.stringify(values());el('copy').select();write('message','只取出三项文字，请核对后复制。')}
+el('loadText').onclick=()=>{el('transfer').hidden=false;el('copy').value='';el('copy').focus();write('message','请粘贴文字，再确认读入。')}
+el('closeText').onclick=()=>el('transfer').hidden=true
+el('importText').onclick=()=>{
+ try{
+  const v=JSON.parse(el('copy').value)
+  if(!v||Object.keys(v).length!==3||!check(v))throw Error()
+  for(const k of keys)el(k).value=v[k]
+  el('transfer').hidden=true;replaceArt(null,'');write('message','已读入文字，请重新选画。')
+ }catch{write('message','格式不对，原内容已保留。')}
+}
+for(const [k,id] of [['saveT','tall'],['saveF','flat']])el(k).onclick=()=>{
+ if(!art||!valid)return
+ const a=document.createElement('a');a.setAttribute('href',el(id).toDataURL('image/png'));a.download='market-'+id+'.png';a.click()
+}
+paint()
+</script></body></html>
