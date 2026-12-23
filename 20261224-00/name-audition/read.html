@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>外号试读 · 把名字放回故事里</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#fff;color:#292622;padding:22px 16px;font:17px/1.55 system-ui,sans-serif}main{max-width:600px;margin:auto}h1{font-size:25px;margin:0 0 8px}p{margin:10px 0}.hint,small{color:#67625b;font-size:15px}
+nav,.actions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}button,input,textarea{max-width:100%;background:white;color:inherit;font:inherit;border:1px solid #918b81;border-radius:6px;padding:7px 10px}
+button{cursor:pointer}button[aria-pressed=true],#flip,#apply{background:#403a36;color:#fff}#chapter{color:#88472f;font-weight:600}
+blockquote{font:23px/1.55 "Songti SC",serif;margin:16px 0;padding:10px 0 10px 15px;border-left:3px solid #a1583d;min-height:110px;overflow-wrap:anywhere}
+#check{color:#773f29}#wrap{padding:10px 0;border-block:1px solid #ddd6cd}details{margin-top:18px}summary{cursor:pointer;font-weight:bold}
+label{display:block;margin-top:10px}input,textarea{display:block;width:100%;margin:4px 0}textarea{min-height:78px}#error{color:#a12d1b}#role{font-size:15px}
+</style>
+<main>
+<h1>外号试读</h1>
+<p class="hint">把称呼放进两场戏。先别翻到结尾，读完第一句，猜猜这个人做什么。切换示例会重新合上结尾。</p>
+<nav id="demo"><button id="normal">钱师傅</button><button id="leak">钱窃忆</button><button id="best">钱不收</button><button id="paid">收一文</button></nav>
+<div id="wrap" aria-live="polite">
+<div id="role"></div>
+<div id="chapter"></div>
+<blockquote id="line"></blockquote>
+<div class="actions"><button id="flip">翻到结尾</button><button id="back">只读开场</button><button id="why">看判断</button></div>
+<p id="check"></p></div>
+<details id="edit"><summary>试读自己的角色</summary>
+<p class="hint">把 AI 给的两句台词贴进来，用 〔名〕 标出替换位置。填两个候选，交给没看过结局的人试读。无联网、无打分，刷新不保留。</p>
+<label>外号甲<input id="left" maxlength="14" value="钱师傅"></label>
+<label>外号乙<input id="right" maxlength="14" value="钱不收"></label>
+<label>开场<textarea id="intro" maxlength="140">“娘，咱们坐〔名〕的船吧。”</textarea></label>
+<label>结尾<textarea id="outro" maxlength="140">〔名〕的船靠岸了。孩子问她：“婶婶，你为什么牵着我？”</textarea></label>
+<p id="error" role="alert"></p><button id="apply">开始试读</button></details>
+<div id="swap" hidden><button id="a">试甲</button> <button id="b">试乙</button> <button id="reset">回到示例</button></div>
+<p class="hint">示例的街坊知道船价。自填内容只在本机替换名字，不发给模型。试完要改名，把听者的原话带回 AI 对话。</p>
+</main>
+<script>
+const el=k=>document.getElementById(k)
+const hiddenText='先说说，你觉得这是夸他还是在防他？'
+const story=['“娘，咱们坐〔名〕的船吧。”','〔名〕的船靠岸了。孩子问她：“婶婶，你为什么牵着我？”']
+const sample={
+normal:['钱师傅','称呼稳妥，换个姓也能用。听不出镇里的规矩。'],
+leak:['钱窃忆','“窃忆”把偷记忆说在了前面。街坊此时还不知情。'],
+best:['钱不收','他不收的是钱。孩子把娘叫成婶婶，丢的那段记忆才是船费。'],
+paid:['钱一文','这回真收一文，不能再说钱不收。还有一笔代价，街坊看不见。']}
+let mode='best',data=null,ending=false
+function paint(){
+ const user=mode==='a'||mode==='b'
+ const name=user?data[mode]:sample[mode][0]
+ const lines=user?data.lines:story
+ el('role').textContent=user?'自填台词 · '+(mode==='a'?'甲':'乙'):mode==='paid'?'街坊知道　每趟收一文钱':'街坊知道　撑船的姓钱，从不收船钱'
+ el('chapter').textContent=ending?'靠岸后 · 结尾':'上船前 · 开场'
+ if(user)el('chapter').textContent=ending?'结尾':'开场'
+ el('line').textContent=lines[+ending].split('〔名〕').join(name)
+ el('check').textContent=ending?'同一个孩子，这次怎么称呼她？':hiddenText
+ if(user)el('check').textContent=ending?'刚才的称呼，有没有多一层意思？':'你听到了一个人名，还是一句话？'
+ el('why').hidden=!ending||user;el('flip').hidden=ending;el('back').hidden=!ending
+ el('swap').hidden=!user;el('demo').hidden=user
+ for(let key of [...Object.keys(sample),'a','b'])el(key).setAttribute('aria-pressed',String(mode===key))
+}
+function choose(k){mode=k;ending=false;el('edit').open=false;paint()}
+for(let k of [...Object.keys(sample),'a','b'])el(k).onclick=()=>choose(k)
+el('flip').onclick=()=>{ending=true;paint()}
+el('back').onclick=()=>{ending=false;paint()}
+el('why').onclick=()=>{if(ending&&sample[mode])el('check').textContent=sample[mode][1]}
+el('reset').onclick=()=>choose('best')
+el('apply').onclick=()=>{
+ const [a,b,first,last]=['left','right','intro','outro'].map(k=>el(k).value.trim())
+ if(!a||!b||a===b||![first,last].every(t=>t.includes('〔名〕'))){el('error').textContent='请给两个不同的称呼，开场和结尾都要有〔名〕。';return}
+ el('error').textContent='';data={a,b,lines:[first,last]};choose('a')
+}
+paint()
+</script></html>
