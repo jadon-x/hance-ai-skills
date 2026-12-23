@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>这两句话，现在能发吗？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#1b2932;font-family:system-ui,"PingFang SC",sans-serif;font-size:17px;line-height:1.48;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:640px;padding:18px}h1{font-size:26px;margin:0 0 6px}p{margin:6px 0}button,input{color:#183b52;font:inherit;border:1px solid #9caebc;background:#fff;border-radius:5px;padding:6px 9px}
+button{cursor:pointer}button[aria-pressed=true]{color:#fff;background:#164662;border-color:#164662}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}#axis{display:flex;justify-content:space-between;font-size:15px;color:#526776}
+.lane{background:#f1f3f5;height:37px;position:relative;margin:2px 0 9px;border-radius:3px;overflow:hidden}
+.lane b{position:absolute;height:100%;display:flex;align-items:center;justify-content:center;background:#d0dae0;border-right:1px solid white;font-size:16px;font-weight:600}
+.lane b.job{background:#245b77;color:#fff}.lane b.read{background:#276550;color:#fff}.lane b.bad{background:#ad3f2c;color:white}
+#plan{font-weight:650;margin-top:7px}#detail{margin:5px 0;color:#29495b;font-size:16px}
+#result{margin:13px 0 4px;font-size:19px;font-weight:700;color:#143e54}
+#reply{margin:5px 0 8px;border-left:4px solid #426782;padding:9px 11px;background:#f6f8fa;font-size:19px}
+.hint{font-size:15px;color:#485d69}details{border-top:1px solid #c0cdd5;padding-top:8px;margin-top:13px}summary{cursor:pointer}
+label{display:block;margin:10px 0}input{width:6em}
+@media(max-width:440px){main{padding:12px}button{font-size:15px;padding:7px}#axis{font-size:13px}#reply{font-size:17px}}
+</style>
+<main>
+<h1>这两句话，现在能发吗？</h1>
+<p class="hint">自编案例 · 17:00 交报价表，只有 14:00 的会能申请改看纪要。以下只是草稿，不连接日历，不会发消息。</p>
+<nav><button id="normal">16点读完</button><button id="early">15点读完</button><button id="short">核价只要30分</button></nav>
+<div id="axis"><span>13:00</span><span>14:00</span><span>15:00</span><span>16:00</span><span>17:00</span></div>
+<div class="lane" id="old"></div>
+<div id="fact">原安排 · 一共空 120 分钟，最长连续 30 分钟</div>
+<div id="plan"></div>
+<div class="lane" id="new"></div>
+<div id="detail"></div>
+<section aria-live="polite"><div id="result"></div><blockquote id="reply"></blockquote></section>
+<p class="hint">灰色是会议。蓝色是核价。绿色是读纪要。红色是一种冲突示例。空白部分可以工作。不含转场或准备时间。</p>
+<details id="edit"><summary>换一组条件试算</summary>
+<label>核价必须连续 <input type="number" id="duration" min="1" max="240" step="1" value="90"> 分钟</label>
+<label>读纪要需连续 <input type="number" id="cost" min="1" max="150" step="1" value="15"> 分钟</label>
+<label>最晚读完 <input type="time" id="end" min="14:30" max="17:00" value="16:00"></label>
+<label><input id="allowed" type="checkbox" style="width:auto" checked> 可申请改看纪要，仍须经理同意</label>
+<p class="hint">示例的会议时段固定。若申请获准，纪要 14:30 出。最晚时间允许恰好读完，工作和阅读各需一整段。以上均按分钟计算。换其他日历请把去掉身份信息的时间段和 SKILL.md 交给 AI。建议自行留出缓冲。</p></details>
+</main>
+<script>
+const el=k=>document.getElementById(k),meet=[0,60,120,180],must=[0,120,180],pad=n=>String(n).padStart(2,'0')
+const time=m=>pad(13+Math.floor(m/60))+':'+pad(m%60),deadline=m=>m%60?time(m):(13+m/60)+'点'
+const possible=(s,len,meetings)=>s>=0&&s+len<=240&&meetings.every(k=>s+len<=k||k+30<=s)
+function findWork(d,c,end,allow){
+ if(!Number.isInteger(d)||d<1||d>240||!Number.isInteger(c)||c<1||c>150||!Number.isInteger(end)||end<90||end>240)return {kind:'invalid'}
+ if(d<=30)return {kind:'stay',j:30}
+ if(!allow)return {kind:'fixed'}
+ for(let j=0;j+d<=240;j++){
+  if(!possible(j,d,must))continue
+  for(let r=90;r+c<=end;r++){
+   if((j+d<=r||r+c<=j)&&possible(r,c,must))return {kind:'ask',j,r}
+  }
+ }
+ return {kind:'move'}
+}
+function bar(track,start,len,txt,cls=''){
+ let z=document.createElement('b');z.style.left=start/2.4+'%';z.style.width=len/2.4+'%';z.className=cls;z.textContent=len<14?'':txt
+ z.title=txt+' '+time(start)+'–'+time(start+len);el(track).append(z)
+}
+function draw(){
+ let d=el('duration').valueAsNumber,c=el('cost').valueAsNumber,end=el('end').valueAsNumber/60000-780,allow=el('allowed').checked
+ let {kind,j,r}=findWork(d,c,end,allow)
+ const out=(name,txt)=>el(name).textContent=txt
+ let a=el('new');a.replaceChildren();a.dataset.kind=kind
+ for(let [k,min,cap] of [['normal',90,180],['early',90,120],['short',30,180]])el(k).setAttribute('aria-pressed',String(d===min&&c===15&&end===cap&&allow))
+ let flag=kind==='ask',stay=kind==='stay'
+ el('result').style.color=flag||stay?'#163f56':'#923720'
+ if(kind==='invalid'){out('plan','先核对输入');out('detail','时间填到分钟。核价 1 到 240 分钟，阅读 1 到 150 分钟，截止在 14:30 到 17:00 之间。');out('result','暂时不拟消息');out('reply','');return}
+ let conflict=kind==='move'&&d===90&&end===120&&c===15
+ for(let m of flag||conflict?must:meet)bar('new',m,30,'会')
+ if(flag||stay){
+  bar('new',j,d,d>=30?'核价':'核','job')
+  if(flag)bar('new',r,c,'读','read')
+  out('plan',flag?'如果获准改看纪要':'不用改会')
+  out('detail',time(j)+'–'+time(j+d)+' 核价'+(flag?'　'+time(r)+'–'+time(r+c)+' 读纪要':'　照常参会'))
+  out('result',stay?'有空档，不必请经理协调':'可以问，等同意再调整')
+  out('reply',stay?'不用。13:30到'+time(30+d)+'已经够了，照常参会。':'17点交的报价表还要连续核对'+d+'分钟，下午最长只空30分钟。14点的同步会，我能申请改看纪要，把'+time(j)+'到'+time(j+d)+'留给核价吗？')
+ }else{
+  if(conflict){bar('new',30,90,'核价','job');bar('new',90,15,'读','bad')}
+  out('plan',conflict?'如果改看纪要，仍然撞时间':'沿用原安排，不自行退会')
+  out('detail',conflict?'14:30 才出纪要。15:00 前读完，要占用核价时间。':allow?'改看纪要后也排不下两件事。':'没有获准申请调整的会议。')
+  out('result','不要发原来的请求')
+  out('reply',conflict?'17点交的报价表还需要连续90分钟，改看纪要也会占掉其中15分钟。能否调整一下报价表的交付时间？':'17点交的报价表还要连续核对'+d+'分钟，目前的安排留不出这段时间。能否调整一下报价表的交付时间？')
+ }
+}
+for(let m of meet)bar('old',m,30,'会')
+function sample(d,e){el('duration').value=d;el('cost').value=15;el('end').value=e;el('allowed').checked=true;draw()}
+el('normal').onclick=()=>sample(90,'16:00')
+el('early').onclick=()=>sample(90,'15:00')
+el('short').onclick=()=>sample(30,'16:00')
+for(let k of ['duration','cost','end','allowed'])el(k).oninput=draw
+draw()
+</script></html>
