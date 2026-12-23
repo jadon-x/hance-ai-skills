@@ -1,0 +1,109 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'none';form-action 'none';base-uri 'none'">
+<title>圆和圆，必须挨着吗？</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f9f8f4;color:#202c32;font:17px/1.55 system-ui,"PingFang SC",sans-serif}
+main{margin:auto;max-width:685px;padding:28px 18px 42px}
+h1{font-size:clamp(23px,6vw,36px);margin:4px 0 6px;letter-spacing:-.03em}
+.hint{font-size:16px;color:#515c63;margin:6px 0 16px}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:10px 0}
+.fields label{font-size:15px;color:#32434d}
+input[type=number]{display:block;width:100%;padding:6px 9px;border:1px solid #a9b2b6;border-radius:5px;font:600 19px system-ui;color:#20353c;background:#fff}
+button{font:inherit;font-weight:570;padding:6px 12px;border:1px solid #9ca8a8;background:#fff;color:#273840;border-radius:5px;cursor:pointer}
+button:active{background:#e9eeeb}
+#home{background:#294953;color:#fff;border-color:#294953}
+.controls{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center}
+canvas{display:block;width:100%;height:auto;background:#fffefa;border-block:1px solid #d6d7cf;margin:10px 0}
+input[type=range]{display:block;width:100%;accent-color:#14696c;margin:10px 0 14px}
+input[type=checkbox]{accent-color:#195d68;transform:scale(1.2);margin-right:7px}
+#result{color:#065c5d;font-size:20px;font-weight:700;padding-top:4px}
+#result.warn{color:#9d361d}
+#numbers{font-variant-numeric:tabular-nums}
+#rangeText{font-weight:600;margin:9px 0 4px}
+#why{line-height:1.7}
+details{margin-top:18px;border-top:1px solid #c1c9c7;padding-top:12px}
+summary{font-weight:600;cursor:pointer}
+@media(max-width:410px){main{padding:15px 10px}button{font-size:15px;padding:6px 8px}.fields{gap:6px}input[type=number]{padding:5px 4px}.fields label{font-size:14px}.controls{font-size:15px}}
+</style></head><body><main>
+<h1>圆和圆，必须挨着吗？</h1>
+<p class="hint">左圆贴左边和底边，右圆贴右边和顶边。两圆都得在框里。单位为米。先用原题，再拖动宽度试试。</p>
+<div class="fields">
+<label>框高<input id="H" type="number" min="0.01" max="1000" step="0.01" value="18"></label>
+<label>左圆半径<input id="A" type="number" min="0.01" max="1000" step="0.01" value="8"></label>
+<label>右圆半径<input id="B" type="number" min="0.01" max="1000" step="0.01" value="5"></label>
+<label>试填宽度<input id="W" type="number" min="0.01" max="1000" step="0.01" value="25"></label>
+</div>
+<div class="controls"><button id="home">原题</button><button id="minus">窄 1 米</button><button id="plus">宽 1 米</button><label><input type="checkbox" id="loose">允许留缝</label></div>
+<canvas id="board" width="1500" height="750" aria-label="按比例绘制的两个圆，实线连接圆心，虚线显示横向与竖向的距离"></canvas>
+<input type="range" id="slide" min="16" max="34" step="0.01" value="25" aria-label="拖动改变试填宽度">
+<div id="result" role="status"></div>
+<div id="numbers"></div>
+<div id="rangeText"></div>
+<p id="why"></p>
+<details><summary>怎么用纸笔核对？</summary><p>把左下角当作原点。左圆心的两个坐标都等于左半径。右圆心在右边往左一个右半径，顶边往下一个右半径。两圆心的水平差和竖直差，分别用宽和高减去两个半径之和，再取绝对值。</p><p>两圆外切，圆心距等于两半径之和。只要求不重叠，圆心距可以更大。宽和高都不能小于较大直径。即使连心线长度正好，也要检查这一步。</p><p>例子里两半径之和为 13。框高为 18，上下相差 5。用勾股定理，横向距离的平方是 13² − 5² = 144，横向距离为 12。所以相切时宽为 8 + 12 + 5 = 25。</p><p>四个输入都支持 0.01 到 1000 米，最多两位小数。计算先把输入换成整数厘米，比较平方判断是否相切。约数只供阅读，不能保证试填两位小数就能恰好相切。图会自动缩放，精度以数值判断为准。</p></details>
+</main><script>
+const el=id=>document.getElementById(id)
+const write=(id,v)=>el(id).textContent=v
+const ctx=el('board').getContext('2d')
+const fmt=x=>String(Number(x.toFixed(4)))
+const approx=x=>Number.isInteger(x)?fmt(x/100):'约 '+(Math.abs(x)<.01?Number(x/100).toPrecision(3):fmt(x/100))
+const keys=['H','A','B','W']
+function readValues(){
+ return keys.map(k=>{const item=el(k);return item.validity.valid && item.value!=='' && item.valueAsNumber>0 && item.valueAsNumber<=1000 && Math.abs(item.valueAsNumber*100-Math.round(item.valueAsNumber*100))<1e-7?Math.round(item.valueAsNumber*100):NaN})
+}
+function plot(h,a,b,w,color){
+ const s=Math.min(335/Math.max(w,2*a,2*b),204/Math.max(h,2*a,2*b)),X=250-w*s/2,Y=125-h*s/2
+ const x=X+a*s,y=Y+(h-a)*s,u=X+(w-b)*s,v=Y+b*s
+ const ink='#263b43',green='#126461',red='#a63822'
+ const line=(x1,y1,x2,y2,c,dashed=false)=>{ctx.beginPath();ctx.strokeStyle=c;ctx.lineWidth=2;ctx.setLineDash(dashed?[5,4]:[]);ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([])}
+ const label=(t,l,k,c=ink,size=17)=>{ctx.font='600 '+size+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fffefa';ctx.fillRect(l-ctx.measureText(t).width/2-2,k-9,ctx.measureText(t).width+4,18);ctx.fillStyle=c;ctx.fillText(t,l,k)}
+ const circle=(l,k,r,stroke,fill)=>{ctx.beginPath();ctx.arc(l,k,r,0,2*Math.PI);ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=stroke;ctx.stroke()}
+ ctx.strokeStyle=ink;ctx.lineWidth=1.7;ctx.strokeRect(X,Y,w*s,h*s)
+ if(!color){label('圆放不进框内',250,125,red);return}
+ circle(x,y,a*s,green,'rgba(53,142,133,.1)');circle(u,v,b*s,'#85522c','rgba(184,114,55,.12)')
+ line(x,y,u,y,ink,true);line(u,y,u,v,ink,true);line(x,y,u,v,color)
+ for(const pos of [[x,y],[u,v]])circle(...pos,3,ink,ink)
+ label('高 '+fmt(h/100),X-42,125);label('宽 '+fmt(w/100),250,Y+h*s+12,color)
+ if(Math.abs(x-u)>75&&Math.abs(v-y)>30){
+ label('横 '+fmt(Math.abs(w-a-b)/100),(x+u)/2,y+14)
+ label('竖 '+fmt(Math.abs(h-a-b)/100),u+31,(y+v)/2)
+ if(Number.isInteger(Math.hypot(w-a-b,h-a-b)))label('斜 '+fmt(Math.hypot(w-a-b,h-a-b)/100),(x+u)/2-11,(y+v)/2-14,color)
+ }
+}
+function draw(){
+ const [h,a,b,w]=readValues(),relax=el('loose').checked
+ ctx.setTransform(3,0,0,3,0,0);ctx.clearRect(0,0,500,250)
+ el('result').className='warn'
+ for(const k of ['numbers','rangeText','why'])write(k,'')
+ if(![h,a,b,w].every(Number.isFinite)){write('result','请填 0.01 至 1000 的数，最多两位小数');return null}
+ const sum=a+b,D=2*Math.max(a,b),dx=w-sum,dy=h-sum,L2=dx*dx+dy*dy,aim=sum*sum,gap=Math.sqrt(L2)-sum
+ const out=w<D||h<D,contact=L2===aim,pass=!out&&(contact||(relax&&L2>aim))
+ const mode=(h===1800&&a===800&&b===500&&!relax?'原题':'改题')+' · '
+ const status=out?'越界':contact?'相切':gap>0?'留缝':'重叠'
+ const col=pass?'#126461':'#ac3b27'
+ plot(h,a,b,w,out?null:col)
+ const message=out?'框装不下，至少要容纳直径 '+fmt(D/100)+' 米':contact?'两圆刚好相碰':(gap>0?'间隙':'重叠深度')+approx(Math.abs(gap))+' 米'
+ el('result').className=pass?'':'warn'
+ write('result',mode+message+' · '+(pass?'成立':'不成立'))
+ const nums='横差 '+fmt(Math.abs(dx)/100)+'　竖差 '+fmt(Math.abs(dy)/100)+'　圆心距 '+approx(Math.sqrt(L2))
+ write('numbers',out?'宽和高必须都不小于 '+fmt(D/100)+' 米。':nums)
+ const rest=aim-dy*dy,can=h>=D&&rest>=(D-sum)**2
+ const low=h<D?null:can?sum+Math.sqrt(rest):D
+ const limit=h<D?'高度不足，改变宽度也放不下。':relax?'允许留缝，最小宽度'+approx(low)+' 米。':can?'要求相切，宽度为'+approx(low)+' 米。':'即使改宽度，两圆也无法按要求相切。'
+ write('rangeText',limit)
+ write('why',h<D?'先检查直径和框高。':!can?'保持两圆贴着各自的两条边。要把圆都装下，宽度至少为 '+fmt(D/100)+' 米，此时圆心距已经大于半径之和。':('半径和 '+fmt(sum/100)+' 米。相切时，横差的平方等于 '+fmt(sum/100)+'² − '+fmt(Math.abs(dy)/100)+'² = '+fmt(rest/10000)+'。两端各加一个半径，就是相切时的宽度。'))
+ const slider=el('slide')
+ slider.min=Math.min(w,Math.max(1,Math.min(D,sum)-200))/100
+ slider.max=Math.min(1000,Math.max(w,2*sum+500)/100)
+ slider.value=w/100
+ return {h,a,b,w,relax,pass,status,low,can,L2,gap}
+}
+function setWidth(v){el('W').value=fmt(Math.max(.01,Math.min(1000,v)));draw()}
+for(const k of [...keys,'loose'])el(k).oninput=draw
+el('slide').oninput=()=>setWidth(el('slide').valueAsNumber)
+for(const [k,f] of [['minus',-1],['plus',1]])el(k).onclick=()=>{if(Number.isFinite(readValues()[3]))setWidth(el('W').valueAsNumber+f)}
+el('home').onclick=()=>{keys.forEach((k,i)=>el(k).value=[18,8,5,25][i]);el('loose').checked=false;draw()}
+draw()
+</script></body></html>
