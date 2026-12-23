@@ -1,0 +1,47 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>她为什么下车？｜三幕试读</title>
+<style>
+*{box-sizing:border-box}body{background:#fcfbf8;color:#242422;font:18px/1.6 system-ui,sans-serif;margin:0}main{max-width:620px;margin:auto;padding:24px 18px 60px;overflow-wrap:anywhere}h1{font:700 32px/1.25 serif}button,input,select,textarea{font:inherit;color:inherit;border:1px solid #a9a79f;background:white;padding:7px 10px;border-radius:6px}button{cursor:pointer;font-size:16px}button[aria-pressed=true]{color:white;background:#784333;border-color:#784333}nav{display:flex;gap:7px;flex-wrap:wrap}section{border-bottom:1px solid #d3cec3;padding:13px 0}section b{display:block;color:#785343;font-size:15px;margin-bottom:4px}#before{font:600 21px/1.55 serif}#verdict{margin:15px 0;border-left:3px solid #784333;padding-left:12px}summary{cursor:pointer;font-weight:bold}input,select,textarea{display:block;width:100%;margin:4px 0 13px}label{display:block;margin-top:12px}.tip,.hint{color:#545454;font-size:16px}
+</style></head><body><main>
+<h1>她为什么下车？</h1>
+<p class="hint">父亲说打烊了。原本不想回店的女儿突然下车，这两件事怎么接起来？点不同版本，看看她当时知道什么。</p>
+<nav aria-label="换一个条件"><button id="only">只发文字</button><button id="early">下车前收图</button><button id="late">下车后收图</button><button id="old">昨天的图</button></nav>
+<section><b id="who">下车前，女儿知道什么</b><div id="before"></div></section>
+<section><b id="clueTitle">读者多知道什么</b><div id="clue"></div></section>
+<section><b id="turn">她改了主意</b><div id="choice"></div></section>
+<div aria-live="polite" id="verdict"></div>
+<details id="change"><summary>换成我的片段</summary>
+<p class="tip">先用同目录的 Skill 帮你找出一条可能的理由。自行核实谁能看到、什么时候看到，再在这里试读。网页只按所选条件排列文字，不会分析内容或调用模型。</p>
+<label>人物<input id="actor" maxlength="24" placeholder="女儿"></label>
+<label>原打算<input id="plan" maxlength="150" placeholder="不回店"></label>
+<label>关键线索<textarea id="detail" maxlength="220" placeholder="爸爸刚盛了两碗面"></textarea></label>
+<label>改变后的动作<input id="move" maxlength="150" placeholder="下车回店"></label>
+<label>这条线索何时给了人物？<select id="when"><option value="reader">只给了读者</option><option value="prior">决定之前</option><option value="after">决定之后</option><option value="unclear">提前收到，但内容已过时</option></select></label>
+<button id="apply">试读我的故事</button><div id="warn" role="alert"></div>
+</details>
+<p class="tip">在手机上切换版本，或展开填写自己的故事。刷新即清空。示例为虚构，留白也可以成立。此页只检查这一条线索，不替作者决定人物必须怎么选。</p>
+</main><script>
+const el=id=>document.getElementById(id)
+const sample={
+only:['手机上只有“别回店，打烊了”。','爸爸盛了两碗面。女儿没看到。','这两碗面能让读者心软。女儿还不知道，不能拿它解释她下车。'],
+early:['“别回店，打烊了。”消息下面跟来一张照片，爸爸的手还搭在第二只面碗上。','现在女儿和读者都看到了两碗面。','她可以猜爸爸还在等她。第二碗给谁，照片没说。'],
+late:['“别回店，打烊了。”站到了，照片还没到。','爸爸盛了两碗面。下车后，女儿才收到照片。','照片可以解释她为什么又走进店里，解释不了更早的下车。'],
+old:['爸爸说刚打烊，发来两碗面的照片。角落里写着“昨天”。','只能看出昨天有两碗面，今晚桌上有什么还不知道。','她也许想起了昨天。若要写爸爸今晚给她留面，得再找今天的证据。']
+}
+function setText(id,v){el(id).textContent=v}
+function show(key,rows){
+ for(const k of Object.keys(sample))el(k).setAttribute('aria-pressed',String(k===key))
+ for(const [i,k] of ['who','before','clueTitle','clue','turn','choice','verdict'].entries())setText(k,rows[i])
+ setText('warn','')
+}
+for(const [key,[a,b,c]] of Object.entries(sample))el(key).onclick=()=>show(key,['下车前，女儿的手机',''+a,key==='early'?'两个人看到的画面':'读者看到的细节',b,'她原本不打算回店','她在店门口下车，进去摆好第二双筷子。',c])
+el('apply').onclick=()=>{
+ const [actor,plan,detail,move]=['actor','plan','detail','move'].map(k=>el(k).value.trim())
+ if(!actor||!plan||!detail||!move){setText('warn','请补齐人物、原打算、线索和改变后的动作。');return}
+ const w=el('when').value,notes={prior:'人物提前收到了这条线索。还要问，这足以让人改变决定吗？',reader:'只有读者知道。想让它成为理由，先让人物也知道。',after:'出现太晚。它可以解释接下来的事，不能倒过来解释这个动作。',unclear:'收到得早，内容却旧了。核对发生时间和决定时间。'}
+ show('',[actor+'原打算',plan,el('when').selectedOptions[0].textContent,detail,actor+'后来做了什么',move,notes[w]])
+ el('change').open=false;el('who').scrollIntoView({block:'start'})
+}
+el('only').click()
+</script></body></html>
