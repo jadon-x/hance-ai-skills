@@ -1,0 +1,92 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'none';form-action 'none';base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>抬头画室 · 先找眼角，再挑眼线</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fffefa;color:#262c30;font:16px/1.6 -apple-system,"PingFang SC",sans-serif}
+main{max-width:760px;margin:auto;padding:12px clamp(9px,3vw,25px)}
+h1{font-family:serif;font-weight:600;font-size:26px;margin:8px 0}
+.hint,.tip{color:#4e6260;margin:6px 0 14px}
+canvas{width:100%;height:auto;display:block;border-block:1px solid #dcd8cf;margin:10px 0}
+.fields{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;font-size:14px}
+.fields label{min-width:0}
+input,button{font:inherit;accent-color:#166760;color:inherit}
+input[type=number]{width:100%;display:block;border-radius:5px;padding:5px 7px;border:1px solid #c5cfcc;background:white;font-size:17px}
+button{border-radius:18px;border:1px solid #8ea6a0;background:#fff;color:#155b56;cursor:pointer;padding:4px 10px}
+button:active{background:#d7eeea}
+nav,.ruler{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin:6px 0}
+#slide{flex:1;min-width:55px}
+#rangeText{font-weight:650;width:95px}
+#result{font-size:clamp(17px,4.2vw,24px);font-weight:650;color:#923c31}
+#numbers{font-weight:600;color:#116962}
+aside{margin-top:20px;border-top:1px solid #dcd8cf;padding-top:10px;font-size:15px}
+</style>
+<main>
+<h1>抬头画室　/　眼尾往哪走</h1>
+<p class="hint">拿内眼角当尺子。红点是眼尾，绿点是鼻尖。勾选“挑眼线”，试着分清眼角和线尖。</p>
+<div class="ruler"><span id="rangeText"></span><input type="range" min="0" max="35" value="30" id="slide" aria-label="抬头度数"><button id="home">原例</button><button id="near">靠后 6 格</button></div>
+<canvas id="board" width="1560" height="660" aria-label="左边平视，右边抬头。对照眼尾和鼻尖相对内眼角的位置。"></canvas>
+<div id="result" role="status"></div><div id="numbers"></div>
+<nav><label><input type="checkbox" id="flat">当纸片</label><label><input type="checkbox" id="wing">挑眼线</label><label><input type="checkbox" id="dots" checked>标点</label></nav>
+<div class="fields">
+<label>眼尾高<input type="number" id="up" value="5" min="0" max="7" step="any"></label>
+<label>眼尾靠后<input type="number" id="back" value="12" min="0" max="16" step="any"></label>
+<label>鼻尖低<input type="number" id="down" value="26" min="20" max="32" step="any"></label>
+<label>鼻尖靠前<input type="number" id="out" value="24" min="0" max="26" step="any"></label>
+</div>
+<p class="hint">输入平视时相对内眼角的距离，单位都是格。四项范围依次为 0–7、0–16、20–32、0–26。“靠后 6 格”只改眼尾深度，先取消“当纸片”看差别。</p>
+<aside>原创练习模型 · 正面抬头，正交投影。这里的格数由练习者指定，不能从一张平视图推出真实深度。线条用作示意，标点才是计算位置。没有处理遮挡、左右转头、近距离透视或个体差异。画实际人物请对照相同角度的参考。</aside>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const params=['up','back','down','out']
+function draw(){
+ const c=el('board').getContext('2d'),a=+el('slide').value,t=a*Math.PI/180,F=el('flat').checked,L=el('wing').checked,M=el('dots').checked
+ c.setTransform(3,0,0,3,0,0);c.clearRect(0,0,520,220)
+ el('rangeText').textContent='抬头 '+a+'°'
+ if(params.some(i=>el(i).value===''||!el(i).validity.valid)){
+ el('result').textContent='请补齐四个范围内的数值';el('numbers').textContent='';return null}
+ const [h,b,n,z]=params.map(i=>+el(i).value)
+ const grey='#272a2e',red='#b33529',green='#147465'
+ function dot(x,y,r,col){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=col;c.fill()}
+ function pen(col,w){c.lineWidth=w;c.strokeStyle=col;c.stroke();c.beginPath()}
+ function face(mid,r,paper,label){
+ const v=(y,d)=>y*Math.cos(r)+(paper?0:d)*Math.sin(r),e=v(h,-b),u=v(-n,z)
+ const Y=(y,d)=>118-2*y*Math.cos(r)-(paper?0:2*d*Math.sin(r))
+ c.save();c.translate(mid,0);c.lineCap='round';c.lineJoin='round'
+ c.fillStyle=grey;c.font='bold 19px sans-serif';c.textAlign='center';c.fillText(label,0,27)
+ if(M){c.setLineDash([5,5]);c.beginPath();c.moveTo(-119,118);c.lineTo(119,118);pen('#96948b',1.5);c.setLineDash([])}
+ for(const side of [-1,1]){
+ c.save();c.scale(side,1)
+ const corner=Y(h,-b),peak=Y(12+h*.4,-b*.3),base=Y(-8+h*.4,-b*.3)
+ function upper(){c.moveTo(32,118);c.bezierCurveTo(46,peak+1,68,peak-3,92,corner)}
+ c.beginPath();upper();c.bezierCurveTo(70,base+3,49,base,32,118);c.fillStyle='#fff';c.fill()
+ c.save();c.clip();const iris=Y(2+h*.35,1-b*.26)
+ dot(60,iris,13,'#342f2f');dot(60,iris+1,10.8,'#745748');dot(60,iris,6.8,'#1f2024');dot(55,iris-5,3,'#fff');dot(65,iris+6,1.7,'#f9e7c4');c.restore()
+ c.beginPath();c.moveTo(33,118);c.bezierCurveTo(49,base,70,base+3,92,corner);pen('#644838',1.8)
+ c.beginPath();upper();pen(grey,3.6)
+ c.moveTo(42,111);c.bezierCurveTo(55,peak-7,73,peak-6,89,corner-5);pen('#a88777',1.3)
+ c.moveTo(29,Y(20,1));c.bezierCurveTo(60,Y(28,-3),80,Y(27,-b),102,Y(17,-b-3));c.bezierCurveTo(71,Y(24,-b),64,Y(24,-2),28,Y(16,1));c.fillStyle='#453c37';c.fill()
+ if(L){c.beginPath();c.moveTo(66,peak*.69+corner*.31);c.quadraticCurveTo(92,corner-8,111,corner-24);c.quadraticCurveTo(102,corner-6,92,corner+1);c.closePath();c.fillStyle='#15191f';c.fill()}
+ c.beginPath();c.moveTo(6,Y(-n+7,z-4));c.bezierCurveTo(12,Y(-n+3,z-5),23,Y(-n+3,z-11),17,Y(-n-3,z-11));pen('#96705c',1.65)
+ c.moveTo(0,Y(-n,z));c.bezierCurveTo(5,Y(-n,z),6,Y(-n+2,z-6),13,Y(-n+1,z-9));pen('#5d4134',2)
+ c.moveTo(8,Y(-n-1,z-7));c.quadraticCurveTo(13,Y(-n+1,z-10),14,Y(-n-2,z-10));pen('#654236',2.7)
+ if(M){dot(32,118,3.6,grey);dot(92,corner,6.8,'white');dot(92,corner,5,red)}
+ c.restore()}
+ if(M){dot(0,Y(-n,z),6.6,'white');dot(0,Y(-n,z),5,green)}
+ c.restore();return {eye:e,nose:u}
+ }
+ c.beginPath();c.moveTo(260,10);c.lineTo(260,210);pen('#dcd8cf',1.5)
+ face(130,0,false,'平视')
+ const q=face(390,t,F,(F?'纸片':'抬头')+'  '+a+'°')
+ const rel=x=>Math.abs(x)<1e-7?'齐平':(x>0?'高 ':'低 ')+(Math.abs(x)<.05?'不到 0.1':Math.abs(x).toFixed(1))+' 格'
+ el('result').textContent='眼尾比内眼角'+rel(q.eye)
+ el('numbers').textContent='鼻尖比内眼角'+rel(q.nose)
+ return {...q,angle:a,paper:F,liner:L,dots:M}
+}
+for(const item of document.querySelectorAll('main input')) item.addEventListener('input',draw)
+el('home').onclick=()=>{params.forEach((i,j)=>el(i).value=[5,12,26,24][j]);el('slide').value=30;el('dots').checked=true;el('flat').checked=el('wing').checked=false;draw()}
+el('near').onclick=()=>{el('back').value=6;draw()}
+draw()
+</script></html>
