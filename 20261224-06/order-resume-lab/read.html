@@ -1,0 +1,154 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'none';form-action 'none';base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>订单断线实验室 · 重新连上后，旧单对了吗？</title>
+<style>
+*{box-sizing:border-box}
+body{background:#fbfbf9;font:16px/1.55 -apple-system,"PingFang SC",sans-serif;margin:0;color:#242c31}
+main{max-width:760px;margin:auto;padding:18px clamp(10px,3vw,24px)}
+h1{font:600 26px serif;margin:6px 0}
+.hint,aside{font-size:15px;color:#536069;margin:8px 0 16px}
+nav,.bar{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+button,input,textarea{font:inherit;color:inherit;accent-color:#12575c}
+button{border:1px solid #a3b2b4;border-radius:7px;background:white;padding:5px 10px;cursor:pointer}
+button:active{background:#e3efee}button[aria-pressed=true]{color:#fff;background:#24595d;border-color:#24595d}
+#status,#result{font-size:18px;font-weight:650;margin:9px 0}
+#result{border-top:1px solid #b6c3c5;padding-top:8px;color:#154f52}
+#status{display:flex;align-items:center;justify-content:space-between}
+#count{font-size:15px;color:#54656a}
+table{font-variant-numeric:tabular-nums;width:100%;table-layout:fixed;border-collapse:collapse;background:#fff}
+th,td{text-align:center;border-bottom:1px solid #dedfdb;padding:6px 0}
+th{font-weight:500;color:#475960;background:#edf0ef}
+tr>*:first-child{width:16%;font-weight:650}
+td.bad{color:#a42e20;font-weight:bold;background:#fff3ef}
+td.ok{color:#155c51;font-weight:600}
+#flow{color:#4c5960;margin:7px 0;min-height:25px}
+#note{font-size:15px;min-height:25px}
+#options{margin:8px 0}
+#keep{width:60px;padding:2px 4px}
+details{border-top:1px solid #cbd3d2;margin:16px 0;padding:12px 0}
+summary{font-weight:bold;cursor:pointer}
+input[type=number],input[type=text],textarea{padding:5px;border:1px solid #bfcbcd;background:white;border-radius:5px}
+details label{display:block;margin:8px 0}
+details input,textarea{width:100%}
+#scroll{max-height:300px;overflow:auto}
+#history{white-space:pre-line}
+@media(max-width:435px){button{font-size:14px;padding:6px 7px}#status,#result{font-size:16px}nav,.bar{gap:4px}#count,#options,#note{font-size:14px}td,th{font-size:15px}}
+</style>
+<main>
+<h1>网络恢复后，旧单对了吗？</h1>
+<p class="hint">本地模拟。先按“断线”，再按“重连”。对照后台，红字表示屏幕上仍是旧状态。下方可以换成自己的测试订单。</p>
+<nav><button id="reset">原例</button><button id="cut">断线 20 秒</button><button id="join">重连</button><button id="late">再送旧消息</button></nav>
+<div id="status"><span id="phase"></span><span id="count"></span></div>
+<table><thead><tr><th>单号</th><th>后台</th><th>只重连</th><th>自动补</th></tr></thead><tbody id="focusRows"></tbody></table>
+<div id="flow"></div>
+<div class="bar" id="options"><label>保留 <input type="number" id="keep" value="3" min="0" max="500" step="1"> 条</label><button id="two">只留 2 条</button><label><input type="checkbox" id="none">取不到整表</label></div>
+<div id="result" role="status"></div>
+<div id="note"></div>
+<details><summary>换一批模拟订单</summary>
+<p>初始都待打包。每行填秒数、单号、状态，空格分隔。时间递增或相同，同秒按行排序。状态可填待打包、打包中、已发货、已取消。只测试状态同步，不判断业务流转是否合法。</p>
+<div class="bar"><label>总数（1 至 2000）<input id="total" type="number" min="1" max="2000" value="500"></label>
+<label>断线秒数（1 至 120）<input id="span" type="number" min="1" max="120" value="20"></label></div>
+<label>断线期间（1 至 500 行）<textarea id="events" rows="5">3 42 已取消
+8 17 打包中
+16 17 已发货</textarea></label>
+<label>重连后一条，填单号和状态<input type="text" id="liveOrder" value="88 已取消"></label>
+<p>每次改动会重新计算，点击“重连”看最终结果。主表优先展示最先涉及的两张单及重连后的单。点“再送旧消息”会把断线期间最后一条消息之前的记录重新送达一次，仅测试自动补一侧。可在下方查看全部记录。</p>
+</details>
+<details><summary>查原始变化记录和全部订单</summary><p id="history"></p><div id="scroll"><table><thead><tr><th>单号</th><th>后台</th><th>只重连</th><th>自动补</th></tr></thead><tbody id="allRows"></tbody></table></div></details>
+<aside>这是一份离线教学程序。时间按消息顺序快进。后台原表仅用于模拟和独立核对。只重连代表重连后只收新消息。自动补依据同一条连续、有序、单独编号的记录流，缺记录就要完整快照。整表能恢复当前状态，不能证明之前每个动作都执行过。真实服务还要处理网络、权限、写入一致性与并发。</aside>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const initial='待打包', allowed=[initial,'打包中','已发货','已取消']
+const presets={total:'500',span:'20',keep:'3',events:'3 42 已取消\n8 17 打包中\n16 17 已发货',liveOrder:'88 已取消'}
+function must(x){if(!x)throw Error('补全数据，检查时间顺序、单号和状态')}
+function parseOrders(){
+ for(const k of ['total','span','keep'])must(el(k).value!==''&&el(k).validity.valid&&Number.isInteger(+el(k).value))
+ const total=+el('total').value,span=+el('span').value,keep=+el('keep').value,none=el('none').checked
+ const raw=el('events').value.trim().split(/\r?\n/)
+ must(raw.length>0&&raw.length<=500)
+ let prevTime=0
+ const log=raw.concat((span+1)+' '+el('liveOrder').value.trim()).map((line,i)=>{
+  const a=line.trim().split(/\s+/),t=Number(a[0]),id=Number(a[1])
+  must(a.length===3&&/^\d+$/.test(a[0])&&/^\d+$/.test(a[1])&&t>=prevTime&&t>=1&&(i===raw.length||t<=span)&&id>=1&&id<=total&&allowed.includes(a[2]))
+  prevTime=t
+  return {seq:i+1,t,id,value:a[2]}
+ })
+ return {total,span,keep,none,log}
+}
+function simulate(cfg,mode){
+ const {total,span,keep,none,log}=cfg
+ const master=Array(total).fill(initial),simple=master.slice(),fixed=master.slice()
+ const missed=log.slice(0,-1),end=missed.length,arrival=log[end],queue=[],changes=new Map()
+ let cursor=0,path='离线',ignored=0,read=0
+ for(const e of missed)master[e.id-1]=e.value
+ const retained=missed.slice(Math.max(0,end-keep)),snap=master.slice()
+ function take(e){
+  if(e.seq<=cursor){ignored++;return}
+  must(e.seq===cursor+1)
+  changes.set(e.id-1,e.value);cursor=e.seq
+ }
+ if(mode!=='cut'){
+  queue.push(arrival);master[arrival.id-1]=simple[arrival.id-1]=arrival.value
+  if(retained.length===end&&retained.every((e,i)=>e.seq===i+1)){
+   path='按序补';retained.forEach(take);read=end
+  }else if(!none){
+   path='重取整表';cursor=end;read=total
+   snap.forEach((v,i)=>{if(v!==fixed[i])changes.set(i,v)})
+  }else path='待核实'
+  if(cursor===end){
+   queue.splice(0).forEach(take)
+   if(mode==='late')for(const e of missed.slice(0,-1))take(e)
+   for(const [i,v] of changes) fixed[i]=v
+  }
+ }
+ const wrong=a=>a.flatMap((x,i)=>master[i]===x?[]:[i+1])
+ const a=wrong(simple),b=wrong(fixed)
+ return {master,simple,fixed,retained,summary:{a,b,path,ignored,cursor,read,staged:queue.length,applied:changes.size,verified:cursor===log.length&&!b.length}}
+}
+let modeNow='join'
+function renderTable(k,ids,r){
+ const elem=el(k)
+ while(elem.rows.length>ids.length)elem.deleteRow(-1)
+ ids.forEach((id,i)=>{
+  const tr=elem.rows[i]||elem.insertRow(),v=r.master[id-1]
+  const row=[id,v,r.simple[id-1],r.fixed[id-1]]
+  row.forEach((word,j)=>{
+   const cell=tr.cells[j]||tr.insertCell()
+   const text=j===3&&r.summary.path==='待核实'?'待核实':String(word)
+   if(cell.textContent!==text)cell.textContent=text
+   const cls=j>=2&&text!==v?'bad':j===3&&r.summary.verified?'ok':''
+   if(cell.className!==cls)cell.className=cls
+  })
+ })
+}
+function draw(mode=modeNow){
+ modeNow=mode;const show=(k,v)=>el(k).textContent=v
+ for(const k of ['cut','join','late'])el(k).setAttribute('aria-pressed',String(k===mode))
+ try{
+  const cfg=parseOrders(),r=simulate(cfg,mode),s=r.summary,{total,span,log}=cfg
+  const offline=mode==='cut',gap=s.path==='待核实'
+  const sample=[...new Set(log.slice(0,-1).map(e=>e.id))].slice(0,2)
+  renderTable('focusRows',[...new Set([...sample,log.at(-1).id])],r)
+  renderTable('allRows',Array.from({length:total},(_,i)=>i+1),r)
+  show('cut','断线 '+span+' 秒')
+  show('phase',offline?'断线中 · 屏幕停在旧状态':mode==='late'?'旧消息试投 · 忽略 '+s.ignored+' 条':'已重连 · '+log.at(-1).id+' 号有新变化')
+  show('count',total+' 单 · 模拟快进')
+  const kept=r.retained.slice(-3).map(e=>e.id+'号'+e.value)
+  show('flow',(kept.length?'留存'+(r.retained.length>3?'末三条':'')+'　'+kept.join(' → '):'没有留存的记录'))
+  show('result',offline?'暂缓操作，等恢复后再核对':gap?'缺少记录，整表也不可用 · 待核实':'只重连错 '+s.a.length+' 单　自动补错 '+s.b.length+' 单')
+  show('note',offline?'后台仍有变化。点“重连”对照三列。':gap?'保留待核实标记，不把旧屏当作最新结果。':(s.path==='重取整表'?'记录不全，自动重取 '+s.read+' 单':'按序补 '+s.read+' 条变化')+'，已逐单核对 '+total+' 单。')
+  show('history',log.map((e,i)=>'第 '+e.seq+' 条 · '+(i===log.length-1?'重连后':e.t+' 秒')+' · '+e.id+' 号 '+e.value).join('\n'))
+  return {...s,sample:sample.map(id=>[id,r.master[id-1],r.simple[id-1],r.fixed[id-1]])}
+ }catch(err){
+  for(const id of ['phase','count','flow','history','note','allRows','focusRows'])show(id,'')
+  show('result',err.message);return null
+ }
+}
+for(const k of ['cut','join','late'])el(k).onclick=()=>draw(k)
+el('reset').onclick=()=>{for(const k in presets)el(k).value=presets[k];el('none').checked=false;draw('join')}
+el('two').onclick=()=>{el('keep').value=2;draw('join')}
+for(const k of [...Object.keys(presets),'none'])el(k).addEventListener('input',()=>draw())
+draw()
+</script></html>
