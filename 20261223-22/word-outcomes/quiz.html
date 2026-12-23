@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none'">
+<title>差点赢了，到底输了吗？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:18px/1.45 system-ui,"PingFang SC",sans-serif;color:#252d32;background:white}
+main{max-width:590px;padding:16px;margin:auto}h1{font-size:24px}nav,#choices,#controls{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+button{color:#223945;background:white;border:1px solid #9caab0;font-size:16px;padding:8px 10px;border-radius:5px;cursor:pointer}
+button[aria-pressed=true],#goQuiz{background:#294954;color:white}
+#choices button{flex:1;font-size:20px}
+#sentence{font-family:Georgia,serif;font-size:33px;line-height:1.3;margin-top:5px}
+#term{border-bottom:3px solid #b97150}
+#promptLine{margin-top:10px;color:#455a64;font-size:16px}
+#verdict{font-weight:700;font-size:20px;color:#904027}
+#answer{font-size:19px;margin:5px 0}
+#example{padding-left:10px;border-left:3px solid #537681;font-size:17px}
+.tip{font-size:16px;color:#45575c}
+@media(max-width:430px){button{padding:7px 6px;font-size:14px}main{padding:12px}#sentence{font-size:29px}}
+</style>
+<main>
+<h1>英文说到哪一步？</h1>
+<p class="tip">赛后有人说了下面这句话。只谈这场比赛的最终结果。选出所有仍可能的结果，再对答案。第三种情景也允许平局。</p>
+<nav><button id="one">必须分胜负</button><button id="two">允许平局</button><button id="three">换一个词</button></nav>
+<div id="sentence">We <span id="term"></span> won.</div>
+<div id="promptLine"></div>
+<div id="choices"><button id="win">赢</button><button id="draw">平</button><button id="lose">输</button></div>
+<div id="controls"><button id="goQuiz">对答案</button><button id="again">重试</button></div>
+<div aria-live="polite"><div id="verdict"></div><div id="answer"></div><div id="example"></div></div>
+<p class="tip">试着把“我知道”和“我猜的”各说一句。这里的比分是自编情景，不能从一句英语还原比分。此页离线运行，其他词可用同目录 SKILL.md 另出题。</p>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const cases=[
+['almost','必须分胜负',['输'],'差一点就赢，最后没赢。必须分胜负，才推得出输了。','比如决胜球擦柱而出，对手随后进球，我们输了。'],
+['almost','允许平局',['平','输'],'不一定。也可能打平，比如二比二，最后一脚打中门柱，终场了。','也可能输。比如刚才错过绝杀，对手反击打进一球。'],
+['narrowly','允许平局',['赢'],'这回是险胜，已经赢了，具体比分不知道。','例如我们在最后一秒进球，三比二赢下比赛。']]
+const keys=['win','draw','lose'],tabs=['one','two','three']
+let i=0
+function clearAnswer(){for(let k of ['verdict','answer','example'])el(k).textContent=''}
+function choose(n){
+ i=n;clearAnswer()
+ tabs.forEach((k,j)=>el(k).setAttribute('aria-pressed',String(n===j)))
+ keys.forEach(k=>el(k).setAttribute('aria-pressed','false'))
+ el('term').textContent=cases[n][0]
+ el('promptLine').textContent=cases[n][1]+'　·　选出所有可能的赛果'
+}
+tabs.forEach((k,n)=>el(k).onclick=()=>choose(n))
+keys.forEach(k=>el(k).onclick=()=>{clearAnswer();el(k).setAttribute('aria-pressed',String(el(k).getAttribute('aria-pressed')!=='true'))})
+el('again').onclick=()=>choose(i)
+el('goQuiz').onclick=()=>{
+ let a=keys.filter(k=>el(k).getAttribute('aria-pressed')==='true').map(k=>el(k).textContent),b=cases[i][2]
+ if(!a.length){el('verdict').textContent='先选一个结果';return}
+ const more=a.filter(k=>!b.includes(k)),less=b.filter(k=>!a.includes(k))
+ el('verdict').textContent=[more.length?'多选了'+more.join('、'):'',less.length?'漏选了'+less.join('、'):''].filter(Boolean).join('，')||'选对了　'+b.join('、')
+ el('answer').textContent=cases[i][3];el('example').textContent=cases[i][4]
+}
+choose(0)
+</script></html>
