@@ -1,0 +1,112 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>今晚能按点收工吗？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:22px 16px;font:17px/1.46 system-ui,sans-serif;color:#222931;background:white;font-variant-numeric:tabular-nums}
+main{max-width:600px;margin:auto}h1{font-size:28px;line-height:1.22;margin:18px 0}p{margin:10px 0}button,input{background:white;font:inherit;color:inherit;border:1px solid #a0a6ae;border-radius:6px;padding:7px 10px;max-width:100%}button{cursor:pointer}button.active,#run{color:white;background:#234359;border-color:#234359}nav{display:flex;gap:5px;flex-wrap:wrap}details{margin:15px 0;border-block:1px solid #d5d9da;padding:12px 0}summary{cursor:pointer;font-weight:600}label{display:block;font-size:15px}input{width:100%;min-width:0;margin-top:4px}#prefs{display:grid;gap:9px;grid-template-columns:1fr 1fr;margin:12px 0}#controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#result{font-size:24px;margin:10px 0 3px;color:#85331f;font-weight:700}#machine{font-size:16px;color:#274f67;margin:5px 0}#rows{padding:0;list-style:none;margin:10px 0}#rows li{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid #e3e5e7}#rows li span{min-width:110px}#rows .wait{color:#953722;font-weight:bold}#rows .work{color:#194c6b;font-weight:bold}#warn{color:#913719}#budget{margin:10px 0 4px}small,.hint{font-size:15px;color:#555d64}#summary{margin:6px 0}#label{margin:8px 0}strong{font-weight:650}
+</style>
+<main>
+<h1>今晚，能按点收工吗？</h1>
+<p class="hint">先装衣并开机。人一次做一件事，每件都得一口气做完。洗衣机可以自己转，晾衣得人回来。</p>
+<nav><button id="old">短事优先</button><button id="best">换顺序</button><button id="fast">试洗50分</button><button id="meal">晚饭限时</button></nav>
+<p class="hint">上面四个按钮会载入示例。要排自己的晚上，展开下面的设置，改完点“重新排”。</p>
+<details id="panel"><summary>换成我的时间</summary>
+<div id="prefs">
+<label>到家<input id="start" type="time" value="19:00"></label>
+<label>收工目标<input id="end" type="time" value="21:00"></label>
+<label>装衣开机（分）<input id="loadMin" type="number" value="5"></label>
+<label>机洗（分）<input id="cycle" type="number" value="60"></label>
+<label>洗完最多等几分<input id="grace" type="number" value="5"></label>
+<label>晾衣（分）<input id="hang" type="number" value="10"></label>
+<label>连续作业（分）<input id="work" type="number" value="60"></label>
+<label>晚饭（分）<input id="food" type="number" value="25"></label>
+<label>洗澡（分）<input id="wash" type="number" value="10"></label>
+<label>打扫（分）<input id="tidy" type="number" value="10"></label>
+<label>最晚吃完（可空）<input id="by" type="time"></label>
+</div><div id="controls"><button id="run">重新排</button><button id="clear">恢复原例</button></div>
+<p class="hint">时刻按同一天填写。时长用 1 至 240 的整数，洗完可等 0 至 240 分钟。路程和准备时间请计入相关任务。临时中断和其他固定安排未计入。</p></details>
+<div role="status" aria-live="polite"><p id="warn"></p><p id="label"></p><p id="result"></p><p id="machine"></p><ol id="rows"></ol><p id="budget"></p><small id="summary"></small></div>
+<p class="hint">短事优先按晚饭、洗澡、打扫、晾衣、作业的顺序试排。其余模式固定先装衣，比较后面五件事的全部顺序。同样早的选一个展示。超时就重新取舍，别照着晚睡。仅供估算，数据留在本页。</p>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const presets=['old','best','fast','meal']
+const names={work:'写作业',food:'晚饭',wash:'洗澡',tidy:'打扫',hang:'晾衣'}
+const mins=v=>Number(v.slice(0,2))*60+Number(v.slice(3))
+const pad=n=>String(n).padStart(2,'0')
+const tm=m=>(m>=1440?'次日 ':'')+pad(Math.floor(m/60)%24)+':'+pad(m%60)
+function clearPlan(){
+ for(let id of ['warn','label','result','machine','rows','budget','summary'])el(id).textContent=''
+ for(let key of presets)el(key).classList.remove('active')
+}
+function settings(){
+ let p={}
+ for(let field of document.querySelectorAll('#prefs input')){
+  const v=field.value,k=field.id
+  if(field.type==='time'){
+   if(!v&&k==='by'){p.by=Infinity;continue}
+   if(!v)return null
+   p[k]=mins(v)
+  }else{
+   if(!v||!Number.isInteger(+v)||+v<(k==='grace'?0:1)||+v>240)return null
+   p[k]=+v
+  }
+ }
+ return p.start<p.end&&p.by>=p.start?p:null
+}
+function solve(p,ordinary){
+ const on=p.start+p.loadMin,off=on+p.cycle,last=off+p.grace
+ let winner=null,count=0,valid=0
+ function attempt(order){
+  count++
+  let t=on,rows=[['装衣开机',p.start,on,'loadMin']],wait=0
+  for(let id of order){
+   if(id==='hang'){
+    if(t>last)return
+    if(t<off){wait=off-t;rows.push(['空等 '+wait+' 分',t,off,'wait']);t=off}
+   }
+   if(id==='food'&&t+p.food>p.by)return
+   rows.push([names[id],t,t+p[id],id]);t+=p[id]
+  }
+  valid++
+  if(!winner||t<winner.t)winner={t,rows,wait}
+ }
+ function search(done,left){
+  if(!left.length){attempt(done);return}
+  for(let x of left)search([...done,x],left.filter(y=>y!==x))
+ }
+ if(ordinary)attempt(['food','wash','tidy','hang','work'])
+ else search([],Object.keys(names))
+ return {winner,count,valid,on,off,last}
+}
+function show(mode){
+ clearPlan()
+ let p=settings()
+ if(!p){el('warn').textContent='请检查同一天的起止时间和各项分钟数。';return}
+ if(presets.includes(mode))el(mode).classList.add('active')
+ let plain=mode==='old',a=solve(p,plain),w=a.winner
+ el('label').textContent=tm(p.start)+' 到家　目标 '+tm(p.end)+'　机洗 '+p.cycle+' 分'+(Number.isFinite(p.by)?'　饭点 '+tm(p.by):'')
+ el('machine').textContent='机洗 '+tm(a.on)+'–'+tm(a.off)+'　最晚 '+tm(a.last)+' 开始晾'
+ if(!w){el('result').textContent=plain?'原顺序赶不上':'饭点与晾衣时间冲突';el('summary').textContent='没有符合条件的顺序。先核对各项时长及截止时间。';return}
+ let gap=p.end-w.t
+ el('result').textContent=(plain?'照旧 ':'最早 ')+tm(w.t)+' 收工 · '+(gap<0?'晚 '+(-gap)+' 分':gap===0?'刚好':'余 '+gap+' 分')
+ for(let [label,start,end,key] of w.rows){
+  let row=document.createElement('li'),clock=document.createElement('span')
+  row.className=key;row.id='row-'+key;clock.textContent=tm(start)+'–'+tm(end);row.append(clock,document.createTextNode(label));el('rows').append(row)
+ }
+ el('budget').textContent='人要忙 '+(w.t-p.start-w.wait)+' 分　空等 '+w.wait+' 分'
+ el('summary').textContent=plain?'没拆开作业，也没省掉家务。':'试了 '+a.count+' 种顺序，其中 '+a.valid+' 种符合晾衣和饭点限制。'+(gap===0?'一旦耽搁就要重新安排。':'')
+}
+function preset(mode){
+ for(let input of document.querySelectorAll('#prefs input'))input.value=input.defaultValue
+ if(mode==='fast')el('cycle').value=50
+ if(mode==='meal')el('by').value='20:00'
+ el('panel').open=false;show(mode)
+}
+for(let mode of presets)el(mode).onclick=()=>preset(mode)
+el('run').onclick=()=>{show('mine');if(!el('warn').textContent)el('panel').open=false}
+el('clear').onclick=()=>preset('old')
+el('prefs').oninput=()=>{clearPlan();el('warn').textContent='时间已改，请点重新排。'}
+preset('old')
+</script></html>
