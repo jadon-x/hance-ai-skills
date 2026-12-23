@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一笔开工 · 在凹角补一条线</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f4;color:#1c2730;font:18px/1.5 system-ui,sans-serif}
+main{max-width:534px;margin:0 auto;background:#fff;padding:15px 18px 22px}header,.bar,.pairs,form{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{font-size:14px;letter-spacing:1px;color:#45617b}h1{font-size:25px;margin:12px 0 5px}p{margin:6px 0}
+button,input{font:inherit;color:inherit;background:white;border:1px solid #acb8c3;border-radius:7px;padding:7px 11px;font-size:16px;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #193e89}
+button[aria-pressed=true],form button{color:white;background:#244b68;border-color:#244b68}
+#diagram{position:relative;width:100%;max-width:455px;margin:6px auto;aspect-ratio:450/296}
+svg{display:block;width:100%}
+svg text{font:600 19px system-ui;fill:#1a354c;text-anchor:middle}
+.pin{display:grid;place-items:center;position:absolute;width:44px;height:44px;transform:translate(-50%,-50%);border:0;background:none;border-radius:100%;padding:0}
+.pin:before{content:"";display:block;width:17px;height:17px;border-radius:50%;background:#fff;border:3px solid #214e76;box-shadow:0 0 0 5px #3269981c}
+.pin:hover:before,.pin.hit:before{background:#245a84}
+#feedback{margin:5px 0 8px;min-height:41px;font-size:17px;color:#234f76;font-weight:620}#feedback.bad{color:#922c18}
+.pairs{justify-content:flex-start}form{margin:6px 0 10px;flex-wrap:wrap}input{width:70px;min-height:42px;font-size:18px;text-align:center}
+[hidden]{display:none!important}#equation{padding:8px 10px;background:#f4f6f7}aside{font-size:14px;color:#53616c;margin-top:18px;padding-top:10px;border-top:1px solid #e2e7e8}
+@media(max-width:400px){main{padding:12px}button{font-size:15px;padding:7px}form{font-size:16px}input{width:54px}}
+</style>
+<main><header><b>一笔开工　/　自编练习</b><span id="progress"></span></header>
+<h1>从凹角画一条线</h1>
+<p id="instruction"></p>
+<div id="diagram"><svg viewBox="0 0 450 296" role="img" aria-label="缺右上角的长方形，深色实心点是起点"></svg>
+<button class="pin" id="H" aria-label="从凹角向左横切" title="向左横切"></button>
+<button class="pin" id="V" aria-label="从凹角向下竖切" title="向下竖切"></button>
+<button class="pin" id="D" aria-label="从凹角到左下角" title="到左下角"></button></div>
+<div id="feedback" role="status"></div>
+<form hidden><div class="pairs"><label>甲 <input id="a" inputmode="numeric" autocomplete="off" maxlength="4" required></label><label>乙 <input id="b" inputmode="numeric" autocomplete="off" maxlength="4" required></label></div><button>核对面积</button></form>
+<p id="equation" hidden></p>
+<div class="bar"><button id="free">原题</button><button id="whole">底边要完整</button><button id="reset">清空重来</button></div>
+<aside>先点一个空心圆，把图分成两个长方形。再分别填面积，单位为平方格。深色点是凹角。图上标的是边长。<p id="save"></p><button id="clear">清除两题进度</button></aside></main>
+<script>
+const dims=[9,7,4,3];
+const [W,H,X,Y]=dims, L=W-X,B=H-Y, $=x=>document.getElementById(x)
+const K='stroke-1-'+dims.join('-'),empty=()=>({pick:'',a:'',b:'',sent:false})
+let mode=0,states=[empty(),empty()],stored=false
+try{let saved=JSON.parse(localStorage.getItem(K));if(saved&&saved.items?.length===2&&saved.items.every(z=>['','H','V','D'].includes(z.pick)&&typeof z.a==='string'&&typeof z.b==='string')){mode=Number(saved.mode===1);states=saved.items}}catch{}
+function persist(){
+ try{localStorage.setItem(K,JSON.stringify({mode,items:states}));stored=true}catch{stored=false}
+ $('save').textContent=stored?'本题进度已保存在当前浏览器。请在同一设备、同一路径重新打开。请勿用隐私窗口。':'当前浏览器未能保存。请留在本页，关闭可能丢失进度。'
+}
+const xy=(x,y)=>[90+x*270/W,38+y*210/H]
+function paint(){
+ const state=states[mode],pick=state.pick,ok=pick==='H'||(pick==='V'&&!mode)
+ const correct=pick==='H'?[L*Y,W*B]:[L*H,X*B]
+ const pass=ok&&state.sent&&Number(state.a)===correct[0]&&Number(state.b)===correct[1]
+ const [x,y]=xy(L,Y),[x0,y0]=xy(0,0),[x1,y1]=xy(W,H)
+ const tag=(x,y,t)=>'<text x="'+x+'" y="'+y+'">'+t+'</text>'
+ const to={H:[x0,y],V:[x,y1],D:[x0,y1]}
+ let body='<path d="M90 38 H'+x+' V'+y+' H360 V248 H90 Z" fill="#e3eef3" stroke="#203d55" stroke-width="2.5"/><path d="M'+x+' 38 H360 V'+y+'" fill="none" stroke="#b9c2c7" stroke-dasharray="5 5" stroke-width="1.5"/>'
+ body+=tag(59,145,H)+tag(222,284,W)+tag((x+360)/2,27,X)+tag(383,(38+y)/2+6,Y)
+ if(pick)body+='<line x1="'+x+'" y1="'+y+'" x2="'+to[pick][0]+'" y2="'+to[pick][1]+'" stroke="'+(ok?'#235a88':'#af422b')+'" stroke-width="4" stroke-dasharray="'+(ok?'0':'7 4')+'"/>'
+ if(ok)body+=pick==='H'?tag((90+x)/2,(38+y)/2+5,'甲')+tag(225,(248+y)/2+5,'乙'):tag((90+x)/2,148,'甲')+tag((x+360)/2,(248+y)/2+5,'乙')
+ body+='<circle cx="'+x+'" cy="'+y+'" r="7" fill="#102e46"/>'
+ document.querySelector('svg').innerHTML=body
+ for(let [id,[u,v]] of Object.entries(to)){let z=$(id);z.style.left=100*u/450+'%';z.style.top=100*v/296+'%';z.classList.toggle('hit',id===pick)}
+ $('instruction').textContent=mode?'分成两个长方形。其中一块必须占满整条底边。':'分成两个长方形。点一个空心圆，试着连到实心点。'
+ $('free').setAttribute('aria-pressed',String(!mode));$('whole').setAttribute('aria-pressed',String(!!mode))
+ $('progress').textContent=pass?'面积已核对':ok?'已画线 · 待计算':'待画第一笔'
+ let msg='先不算面积。哪一条线能把这道题变简单？'
+ if(pick==='D')msg='看看斜线两边，切出来的角还是直角吗？'
+ else if(pick==='V'&&mode)msg='两个长方形都有了，可底边被分给了两块。再试一笔。'
+ else if(ok)msg=pass?'两块都对。再用外框减去缺口核一次。':state.sent?'再核对甲、乙各自的长和宽。总数相同也不一定对。':'第一笔画好了。现在分别填甲和乙的面积。'
+ $('feedback').textContent=msg;$('feedback').className=pick&&!ok||ok&&state.sent&&!pass?'bad':''
+ document.querySelector('form').hidden=!ok
+ $('a').value=state.a;$('b').value=state.b
+ $('equation').hidden=!pass
+ $('equation').textContent=pass?correct.join(' + ')+' = '+(W*H-X*Y)+'　｜　'+W+' × '+H+' − '+X+' × '+Y+' = '+(W*H-X*Y):''
+}
+function commit(){paint();persist()}
+for(const id of ['H','V','D'])$(id).onclick=()=>{if(states[mode].pick!==id)states[mode]={...empty(),pick:id};commit()}
+for(const id of ['a','b'])$(id).oninput=()=>{let s=states[mode];s[id]=$(id).value.replace(/[^0-9]/g,'');s.sent=false;commit()}
+$('free').onclick=()=>{mode=0;commit()};$('whole').onclick=()=>{mode=1;commit()}
+$('reset').onclick=()=>{states[mode]=empty();commit()}
+$('clear').onclick=()=>{mode=0;states=[empty(),empty()];try{localStorage.removeItem(K)}catch{}paint();$('save').textContent='页面已重置。如浏览器禁用存储，后续进度可能不会保留。'}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();states[mode].sent=true;commit()}
+commit()
+</script></html>
