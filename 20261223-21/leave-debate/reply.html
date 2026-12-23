@@ -1,0 +1,90 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>一句话结束争论，别替我点头</title>
+<style>
+*{box-sizing:border-box}body{font:17px/1.5 system-ui,"PingFang SC",sans-serif;color:#242e34;background:white;margin:0}
+main{max-width:650px;margin:auto;padding:16px;overflow-wrap:anywhere}h1{font-size:24px;line-height:1.3;margin:10px 0}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+button,textarea{font:inherit;padding:6px 10px;color:#233b43;border:1px solid #a1b1b9;background:#fff;border-radius:5px}button{font-size:16px;cursor:pointer}
+button[aria-pressed=true]{background:#254c56;color:white}button:disabled{color:#78868a}
+#scene{font-size:20px;font-weight:650;margin:13px 0 6px}
+small{font-size:15px;color:#4d6067}#draft,#reply,#fix{font-size:21px;line-height:1.48;white-space:pre-wrap}#draft{margin:3px 0 8px}
+mark{color:#812e25;background:#f8e9e6;border-bottom:2px solid #b56151}
+#notes{border-bottom:1px solid #bccbcc;padding:0 0 9px}
+#why{margin:5px 0;font-size:17px}
+#reply,#fix{padding:7px 11px;background:#eff4f3;border-left:3px solid #34605d;margin-top:3px}
+#private,#public{margin-top:10px}
+#peek{margin:5px 0;font-size:16px}#evidence{font-size:17px;color:#973922}
+#notice{color:#962f16;font-weight:650}details{margin:15px 0;border-top:1px solid #cbd3d4;padding-top:11px}summary{cursor:pointer;font-weight:bold}textarea{width:100%;display:block;margin:6px 0 10px}p{margin:8px 0}#extra{font-size:15px}#tools{display:flex;gap:10px;align-items:baseline}
+@media(max-width:430px){main{padding:13px}button{padding:6px 7px;font-size:15px}#draft,#reply,#fix{font-size:19px}}
+[hidden]{display:none!important}
+</style>
+<main>
+<h1>我只想结束争论，哪句话像在点头？</h1>
+<p class="tip">三个自编情景，点按钮切换。下方可导入自己的结果。只在本机核对引文，不联网、不代发。</p>
+<nav><button id="one">只问看法</button><button id="two">要替我表态</button><button id="three">我说错了</button></nav>
+<div id="notice" aria-live="polite"></div>
+<div id="check">
+<div id="scene"></div>
+<small>原草稿 · 标出 AI 摘出的原话</small>
+<div id="draft"></div>
+<div id="notes"><div id="tools"><button id="peek">单看下一句</button><span id="evidence"></span></div>
+<div id="why"></div></div>
+<div id="public" hidden><small>先给原接收人更正</small><div id="fix"></div></div>
+<div id="private"><small>私下对朋友说</small><div id="reply"></div></div>
+</div>
+<details id="edit"><summary>用我自己的草稿核对</summary>
+<p>先把脱敏后的材料与 SKILL.md 给 Codex。加一句“按这份规则给我一行网页用 JSON，别加代码框。”再把自己的原草稿和返回的那一行分别粘贴在下面。</p>
+<label>我交给 AI 的原草稿，含原标点<textarea id="source" maxlength="1500" rows="2"></textarea></label>
+<label>Codex 返回的 JSON<textarea id="payload" maxlength="10000" rows="5" spellcheck="false"></textarea></label>
+<button id="show">核对原话</button><button id="clear">清空输入</button><div id="warning" role="alert"></div>
+<p id="extra">支持 scene、draft、quotes、why、reply、fix 六项。只有 quotes 是字符串数组，最多 12 处，其余是纯文字。网页按原文顺序逐字比对草稿和引文。多次出现、有重叠或原句对不上会暂停。文字对得上也可能误读否定和引用，请看完整上下文再决定。</p>
+</details>
+<p class="tip">AI 拟的回复只能代表一版草稿。没注明谁说过的话先问清。涉及骚扰、威胁或应履行的责任时，先处理实际问题。</p>
+</main>
+<script>
+const cases=[{"scene": "朋友只问我怎么看", "draft": "你说得对，我先忙，改天再聊。", "quotes": ["你说得对", "我先忙", "改天再聊"], "why": "附和像是认同，忙是新添的借口，还约了下一次。", "reply": "我不清楚有多少人报名，咱们就聊到这儿吧。", "fix": ""}, {"scene": "朋友要在群里说我们都同意", "draft": "你说得对，我先忙，改天再聊。", "quotes": ["你说得对", "我先忙", "改天再聊"], "why": "他要把自己的判断算在我头上。要说清楚谁能代表我。", "reply": "请别在群里说我也这么想，咱们就聊到这儿吧。", "fix": ""}, {"scene": "之前是我把人数说错了", "draft": "你说得对，我先忙，改天再聊。", "quotes": ["你说得对", "我先忙", "改天再聊"], "why": "私聊可以结束，我发出去的错话得在原处更正。", "reply": "我会在群里更正刚才那句话，咱俩就聊到这儿吧。", "fix": "刚才我看错了，页面写的是“还剩2个名额”。我收回“只报了两人”这句话，实际报名人数我不清楚。"}]
+const el=id=>document.getElementById(id)
+let items=[],pos=-1
+function stop(msg){
+ items=[];pos=-1
+ for(let k of ['scene','draft','why','reply','fix','evidence'])el(k).textContent=''
+ el('check').hidden=true
+ el('notice').textContent=msg;el('warning').textContent=msg
+ for(let k of ['one','two','three'])el(k).setAttribute('aria-pressed','false')
+}
+function render(o,source,idx=-1){
+ stop('')
+ if(!o||Array.isArray(o)||typeof o!=='object'||Object.keys(o).sort().join(',')!=='draft,fix,quotes,reply,scene,why'||['draft','scene','why','reply','fix'].some(k=>typeof o[k]!=='string'||(k!=='fix'&&!o[k].trim()))||!Array.isArray(o.quotes)||o.quotes.length>12)return stop('请核对六项和摘录格式。')
+ if(source!==o.draft)return stop('原草稿不一致，请核对人和版本。')
+ let hits=[]
+ for(let q of o.quotes){
+  if(typeof q!=='string'||!q.trim()||!source.includes(q))return stop('这段引文不在草稿中，请让 AI 逐字摘录。')
+  let at=source.indexOf(q)
+  if(at!==source.lastIndexOf(q))return stop('这句话出现多次，请多引几个字。')
+  hits.push([at,q])
+ }
+ hits.sort((a,b)=>a[0]-b[0])
+ let at=0
+ for(let [i,q] of hits){
+  if(i<at)return stop('两处引文有重叠，请分开核对。')
+  el('draft').append(source.slice(at,i))
+  const m=document.createElement('mark');m.textContent=q;el('draft').append(m)
+  at=i+q.length
+ }
+ el('draft').append(source.slice(at));items=hits.map(t=>t[1])
+ for(let k of ['scene','why','reply','fix'])el(k).textContent=o[k]
+ el('public').hidden=!o.fix.trim()
+ el('check').hidden=false
+ el('peek').disabled=items.length===0
+ el('evidence').textContent=items.length?'共 '+items.length+' 处，请核对语境':'未摘录，仍需读原文'
+ ;['one','two','three'].forEach((k,i)=>el(k).setAttribute('aria-pressed',String(i===idx)))
+}
+function choose(i){render(cases[i],cases[i].draft,i)}
+el('peek').onclick=()=>{if(!items.length)return;pos=(pos+1)%items.length;el('evidence').textContent='“'+items[pos]+'”'}
+;['one','two','three'].forEach((k,i)=>el(k).onclick=()=>choose(i))
+el('show').onclick=()=>{try{render(JSON.parse(el('payload').value),el('source').value)}catch{stop('需要完整的一行 JSON。')}}
+el('clear').onclick=()=>{el('payload').value='';el('source').value='';stop('')}
+for(let k of ['source','payload'])el(k).oninput=()=>stop('')
+choose(0)
+</script></html>
