@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none'">
+<title>温度计一直是19℃</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,"PingFang SC",sans-serif;color:#192d39;background:white;margin:0;line-height:1.42}
+main{max-width:580px;margin:auto;padding:15px}h1{font-size:25px;margin:0 0 10px}
+nav{display:flex;gap:7px;flex-wrap:wrap}button,input{font:inherit;color:#173d52;background:white;border:1px solid #a3b6c5;padding:7px 10px;border-radius:6px}button{cursor:pointer}button[aria-pressed=true]{background:#214e69;color:white}
+svg{display:block;width:100%;margin:7px 0 2px}svg text{fill:#18394d;font:600 21px system-ui,sans-serif}
+#out{display:flex;justify-content:space-between;align-items:center;font-weight:650;font-size:19px;margin-top:7px}#value{font-size:31px;color:#144c69}
+#ratio{height:12px;background:#dacfbf;margin-top:4px}#fill{height:100%;background:#3e7895}
+p{margin:7px 0}#why{font-size:16px;color:#375164}.tip,details{font-size:15px;color:#455661;margin-top:14px}summary{font-weight:bold;cursor:pointer}
+label{display:block;margin:10px 0}input{width:6em}
+@media(max-width:430px){main{padding:12px}nav{gap:4px}button{font-size:14px;padding:7px}#out{font-size:17px}}
+</style>
+<main>
+<h1>同样的19℃，两种窗温</h1>
+<nav><button id="summer">夏天示例</button><button id="winter">冬天示例</button><button id="near">冬天 · 窗占一成</button></nav>
+<svg viewBox="0 0 480 177" aria-label="客厅示意，窗内表面温度与空气温度分开显示">
+<path fill="#f1eee9" d="M0 0h480v177H0z"/><path fill="#e3dacb" d="M0 147h480v30H0z"/>
+<g stroke="#546470" stroke-width="3"><rect x="16" y="13" width="148" height="118" rx="2" fill="#fff"/><rect id="glass" x="23" y="20" width="134" height="104" fill="#e2d4bd"/><path d="M90 20V124M23 72H157M10 134H170"/></g>
+<rect x="30" y="42" width="120" height="59" fill="white" rx="5"/><text x="90" y="66" text-anchor="middle">窗内侧</text><text id="win" x="90" y="91" text-anchor="middle"></text>
+<g stroke="#46555c" stroke-width="3"><rect x="268" y="77" width="172" height="65" rx="22" fill="#becdc8"/><path d="M280 142v16M430 142v16"/><rect x="249" y="111" width="208" height="34" rx="12" fill="#d1ddd8"/><path d="M350 113v30"/></g>
+<rect x="193" y="27" width="18" height="74" rx="9" stroke="#566774" fill="white" stroke-width="2"/><circle cx="202" cy="109" r="14" fill="#944d40"/><path d="M202 109V63" stroke="#944d40" stroke-width="8"/>
+<text id="air" x="238" y="56">空气 19℃</text><text id="wall" x="355" y="27" style="font-size:16px"></text>
+</svg>
+<div id="share"></div><div id="ratio"><div id="fill"></div></div>
+<div id="out" aria-live="polite">平均辐射温度 <span id="value"></span></div>
+<div id="why">把周围表面的辐射作用折成一个温度。不能当成体感。</div>
+<details id="edit"><summary>换条件试算</summary>
+<label>窗内侧 ℃ <input id="w" type="number" step="any"></label>
+<label>其他表面 ℃ <input id="b" type="number" step="any"></label>
+<label>窗角系数 % <input id="f" type="number" min="0" max="100" step="any"></label>
+<p>限教学示例，表面温度范围 −30 到 60℃，权重 0 到 100%。切换上方示例会重置数据。</p>
+</details>
+<p class="tip">假设无直晒，室内各表面发射率高，除窗外的表面等温。权重为人和窗之间的角系数，不能拿窗墙面积比代替。示例权重和温度都是假设。示意图不按比例。衣着、活动、风和湿度等也影响冷热。</p>
+<p class="tip">依据 ASHRAE Handbook — Fundamentals，Thermal Comfort 第 9 章式 51。摄氏温度各加 273.15，取四次方后按权重相加，再开四次方根，减去 273.15。只在最后保留一位小数。仅用于解释现象。</p>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+function calc(w,b,f){
+ if(![w,b,f].every(Number.isFinite)||w< -30||w>60||b< -30||b>60||f<0||f>100)return null
+ return ((w+273.15)**4*f/100+(b+273.15)**4*(1-f/100))**.25-273.15
+}
+function draw(){
+ const [w,b,f]=['w','b','f'].map(k=>el(k).valueAsNumber),v=calc(w,b,f),ok=v!==null
+ for(let [k,n,r] of [['summer',21,40],['winter',9,40],['near',9,10]])el(k).setAttribute('aria-pressed',String(w===n&&f===r&&b===21))
+ el('win').textContent=ok?w+'℃':'—';el('wall').textContent=ok?'其余 '+b+'℃':''
+ el('glass').setAttribute('fill',ok?w<b?'#b1d7e8':'#e6dac6':'#ccc')
+ el('share').textContent=ok?'假设权重　窗 '+f+'%　其余表面 '+Number((100-f).toFixed(4))+'%':'请补齐三个有效数值'
+ el('fill').style.width=(ok?f:0)+'%'
+ el('value').textContent=ok?v.toFixed(1)+'℃':'待核'
+}
+function set(w,b,f){el('w').value=w;el('b').value=b;el('f').value=f;draw()}
+el('summer').onclick=()=>set(21,21,40)
+el('winter').onclick=()=>set(9,21,40)
+el('near').onclick=()=>set(9,21,10)
+for(let k of ['w','b','f'])el(k).oninput=draw
+set(21,21,40)
+</script></html>
