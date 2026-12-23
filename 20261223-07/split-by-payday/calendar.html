@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-k2Azw8ROi89r3sZK/ftZU/CqvOOPIgtqv7SSpx+pHFA='; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>分两次留旅行费</title>
+<style>
+* { box-sizing:border-box }
+:root { color-scheme:light; --paper:#fffefa; --ink:#23231f; --muted:#595952; --line:#d7d5cc; --red:#983c28 }
+body { margin:0; color:var(--ink); background:var(--paper); font:18px/1.55 system-ui,"PingFang SC",sans-serif; font-variant-numeric:tabular-nums }
+main { max-width:1050px; margin:0 auto; padding:26px clamp(15px,4vw,44px) 45px }
+header, .pair, .controls, .actions { display:flex; align-items:center; justify-content:space-between; gap:12px }
+header { border-bottom:2px solid; padding-bottom:12px; flex-wrap:wrap; gap:4px }
+h1,h2,p { margin:0 }
+h1 { font:700 clamp(26px,4vw,38px)/1.35 serif }
+h2,summary { font-weight:700; font-size:21px }
+small,.hint { color:var(--muted); font-size:16px }
+.pair { margin-top:16px; align-items:flex-start }
+.pair div { flex:1; min-width:0 }
+.pair div+div { padding-left:5%; border-left:1px solid var(--line) }
+.pair span { display:block; font-size:clamp(16px,2.5vw,20px) }
+strong { font-size:clamp(38px,7vw,64px); line-height:1.18; letter-spacing:-.03em; overflow-wrap:anywhere }
+strong::after { content:" 元"; font-size:18px; font-weight:500 }
+#summary { margin:12px 0 6px; font-weight:600 }
+#gap,#error { color:var(--red); font-weight:600 }
+#error { padding:25px 0 }
+section { padding-bottom:18px; border-bottom:1px solid var(--line) }
+.grid { display:grid; grid-template-columns:1fr 1.12fr; gap:4%; margin-top:22px }
+.grid>* { min-width:0 }
+button,textarea,input { font:inherit; color:inherit; border:1px solid #aaa89e; border-radius:5px; background:white; padding:8px }
+button,summary { cursor:pointer }
+button { min-height:44px; font-weight:600; padding-inline:12px }
+button:hover { border-color:var(--ink) }
+button:disabled { opacity:.55; cursor:default }
+#run { background:var(--ink); color:white }
+:focus-visible { outline:3px solid var(--red); outline-offset:2px }
+#target { width:6em; font-weight:600; text-align:right; padding:5px }
+#entries { margin:6px 0 10px; width:100%; display:block; resize:vertical; font:17px/1.48 ui-monospace,monospace }
+.controls,.actions { flex-wrap:wrap; gap:8px }
+label[for=entries] { display:block; margin:10px 0 0; font-weight:600 }
+.actions { justify-content:flex-start; margin-bottom:8px }
+summary { margin:5px 0 10px }
+table { width:100%; border-collapse:collapse; font-size:17px; table-layout:fixed }
+th,td { text-align:left; padding:6px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+th { color:var(--muted); font-size:15px; font-weight:500 }
+td:nth-child(n+3),th:nth-child(n+3) { text-align:right }
+th:first-child { width:28% }
+th:nth-child(2) { width:29% }
+td:last-child { font-weight:600 }
+.reserve { color:var(--red) }
+footer { border-top:1px solid var(--line); padding-top:12px; margin-top:24px }
+@media(max-width:800px) {
+  main { padding-top:16px }
+  .grid { display:block; margin-top:14px }
+  details { margin-top:22px }
+  body { font-size:17px }
+  button { padding:6px 9px }
+  #entries { font-size:16px }
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1>分两次留旅行费</h1><small>期初 0 元 · 仅试算，不转账</small></header>
+<section aria-live="polite" aria-atomic="true">
+<p id="error" role="alert" hidden></p>
+<div id="result" hidden>
+<div class="pair">
+<div><span id="when1"></span><strong id="first"></strong></div>
+<div><span id="when2"></span><strong id="second"></strong></div>
+</div>
+<p id="summary"></p>
+<p id="gap"></p>
+</div>
+</section>
+<div class="grid">
+<div>
+<div class="controls"><h2><label for="target">旅行费目标</label></h2><div><input id="target" inputmode="numeric" value="1200" autocomplete="off"> 元</div></div>
+<label for="entries">粘贴同一个月的收支</label>
+<p class="hint" id="format">每行按「日 小时 ±金额 备注」用空格隔开。仅填两笔收入，金额用整元，备注不留空格。</p>
+<textarea id="entries" rows="8" autocomplete="off" spellcheck="false" aria-describedby="format">1 08 +3200 工资
+1 09 -600 饭钱
+2 08 -1800 房租
+16 08 -600 课程尾款
+16 18 +2800 工资
+16 19 -600 饭钱
+20 10 -1000 家用
+23 10 -200 交通</textarea>
+<div class="actions">
+<button type="button" id="run">算一算</button>
+<button type="button" id="late">尾款改到 20 时</button>
+<button type="button" id="reset">复原示例</button>
+</div>
+<p class="hint">改一行就会重算。示例里，16 日 18 时发工资，试试把早上扣的尾款移到晚上。</p>
+</div>
+<details id="details" open>
+<summary>逐笔核对可用余额（元）</summary>
+<table><thead><tr><th>日期时间</th><th>项目</th><th>变动</th><th>余额</th></tr></thead><tbody id="ledger"></tbody></table>
+<p class="hint" id="basis"></p>
+</details>
+</div>
+<footer class="hint">只计算所列收支，按到账后立即留钱、先尽量留足第一笔试算。余额为 0 时没有应急余量。示例为虚构数据，替换时请先去掉个人信息。页面离线运行，不上传、不保存输入。</footer>
+</main>
+<script>
+"use strict";
+const stamp = r => r.day + "日 " + String(r.hour).padStart(2, "0") + "时";
+function calculate(text, target = 1200) {
+  const fail = error => ({ok:false, error});
+  if (!/^[1-9]\d*$/.test(String(target).trim()) || !Number.isSafeInteger(Number(target)))
+    return fail("请填正整数旅行费目标，单位为元。");
+  target = Number(target);
+  if (typeof text !== "string" || !text.trim()) return fail("请先粘贴当月收支。");
+  const events = [], seen = new Set();
+  let total = 0;
+  for (const [i, line] of text.split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    const parts = line.trim().split(/\s+/);
+    const [d, h, value, label] = parts;
+    const day = Number(d), hour = Number(h), delta = Number(value);
+    const row = "第 " + (i+1) + " 行";
+    if (parts.length !== 4) return fail(row + "应有四列，例如 1 08 +3200 工资。");
+    if (!/^\d{1,2}$/.test(d) || day < 1 || day > 31 || !/^\d{1,2}$/.test(h) || hour > 23)
+      return fail(row + "日期或小时有误，日期用 1 至 31，小时用 0 至 23。");
+    if (!/^[+-][1-9]\d*$/.test(value) || !Number.isSafeInteger(delta))
+      return fail(row + "请填带 + 或 - 的非零整数金额。");
+    total += Math.abs(delta);
+    if (!Number.isSafeInteger(total)) return fail("金额超过可精确计算的范围。");
+    const time = day * 24 + hour;
+    if (seen.has(time)) return fail(row + "与另一笔在同一小时，无法判断先后。请核实实际时间。");
+    seen.add(time);
+    events.push({day,hour,time,delta,label});
+  }
+  events.sort((a,b) => a.time - b.time);
+  const incomes = events.filter(e => e.delta > 0);
+  if (incomes.length !== 2) return fail("需要恰好两笔正数收入，目前有 " + incomes.length + " 笔。");
+  const [a,b] = incomes;
+  let cash = 0, low = Infinity, point = a, gap = null;
+  for (const e of events) {
+    cash += e.delta;
+    if (cash < 0) return fail(stamp(e) + "即使不留旅行费也差 " + (-cash) + " 元，不能用后续收入补前面的缺口。");
+    if (e.time < b.time && cash < low) { low = cash; point = e; }
+    if (!gap && cash < target) gap = {...e, shortage:target-cash};
+  }
+  if (cash < target) return fail("月末只剩 " + cash + " 元，比目标少 " + (target-cash) + " 元，无法留足。");
+  const first = Math.min(target, low), second = target - first;
+  const rows = [];
+  let balance = 0, min = Infinity;
+  function add(e, delta, label, reserve) {
+    balance += delta;
+    min = Math.min(min, balance);
+    rows.push({day:e.day,hour:e.hour,delta,label,balance,reserve});
+  }
+  for (const e of events) {
+    add(e,e.delta,e.label,false);
+    if (e === a && first) add(e,-first,"留旅行费",true);
+    if (e === b && second) add(e,-second,"留旅行费",true);
+  }
+  return {ok:true,first,second,min,end:balance,gap,rows,low,point,a,b,target};
+}
+window.calculate = calculate;
+const byId = id => document.getElementById(id);
+const input = byId("entries"), goal = byId("target"), sample = input.defaultValue;
+function render() {
+  const r = calculate(input.value,goal.value);
+  byId("late").disabled = !input.value.split("\n").includes("16 08 -600 课程尾款");
+  byId("error").hidden = r.ok;
+  byId("error").textContent = r.ok ? "" : r.error;
+  byId("result").hidden = byId("details").hidden = !r.ok;
+  byId("ledger").replaceChildren();
+  for (const key of ["when1","when2","first","second","summary","gap","basis"]) byId(key).textContent = "";
+  if (!r.ok) return;
+  byId("when1").textContent = stamp(r.a) + " 最多留";
+  byId("when2").textContent = stamp(r.b) + " 再留";
+  byId("first").textContent = r.first;
+  byId("second").textContent = r.second;
+  byId("summary").textContent = "共留 " + r.target + " 元，最低余额 " + r.min + " 元，月末余 " + r.end + " 元。" + (r.min === 0 ? "最低时没有余量。" : "");
+  byId("gap").textContent = r.gap ? "若首次留足，" + stamp(r.gap) + "（" + r.gap.label + "）首次缺 " + r.gap.shortage + " 元。" : "首次一次留足，余额也不会为负。";
+  byId("basis").textContent = "先不留钱，第二笔到账前的最低余额在 " + stamp(r.point) + "，为 " + r.low + " 元。第一笔最多留到这个数，也不超过目标。";
+  for (const item of r.rows) {
+    const tr = document.createElement("tr");
+    if (item.reserve) tr.className = "reserve";
+    for (const value of [stamp(item),item.label,(item.delta > 0 ? "+" : "") + item.delta,item.balance]) {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.append(td);
+    }
+    byId("ledger").append(tr);
+  }
+}
+for (const el of [input,goal]) el.addEventListener("input",render);
+byId("run").addEventListener("click",render);
+byId("late").addEventListener("click",() => {
+  input.value = input.value.replace(/^16 08 -600 课程尾款$/m,"16 20 -600 课程尾款");
+  render();
+});
+byId("reset").addEventListener("click",() => {
+  input.value = sample;
+  goal.value = "1200";
+  render();
+});
+render();
+</script>
+</body>
+</html>
