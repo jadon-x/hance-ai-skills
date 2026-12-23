@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>每首都拍得到吗？</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,"PingFang SC",sans-serif;color:#172432;margin:0;line-height:1.45;background:#fff;font-variant-numeric:tabular-nums}
+main{max-width:590px;margin:auto;padding:16px}h1{font-size:25px;letter-spacing:-.5px;margin:0 0 7px}
+button,label.pick{font:inherit;border:1px solid #b1bec7;padding:7px 10px;background:white;color:#113952;border-radius:6px;display:inline-block;cursor:pointer}
+button[aria-pressed=true],label.pick.on{background:#13466b;color:white;border-color:#13466b}
+nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:16px}
+#samples{color:#33495b;font-size:16px;margin:10px 0 6px}
+#inputs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;font-size:15px}
+#inputs label{min-width:0}input[type=number]{font:inherit;font-size:21px;display:block;width:100%;border:1px solid #aab6c3;color:#152b40;border-radius:5px;padding:5px 6px;margin-top:3px}
+#upload{border:1px solid #bbc6ce;width:100%;padding:7px}
+#budget{font-size:17px;margin:10px 0 4px}
+#meters{padding:5px 0}#meters div{display:grid;grid-template-columns:5.1em 1fr 5.4em;align-items:center;font-size:16px;gap:6px;line-height:1.75}
+#meters i{display:block;height:12px;background:#557e9e}#meters b{text-align:right}
+#status{font-weight:750;font-size:25px;color:#13466b;line-height:1.3;margin-top:4px}
+#note,.hint{color:#3b4f5f;font-size:15px;margin:6px 0}
+details{border-top:1px solid #bdcbd7;margin:12px 0;padding-top:8px;font-size:15px}summary{cursor:pointer}
+#raw{white-space:pre-wrap;overflow-wrap:anywhere}
+#own{padding-top:10px}button:focus-visible,input:focus-visible{outline:3px solid #a64b2e}
+@media(max-width:440px){main{padding:12px}#inputs{grid-template-columns:repeat(2,1fr)}#meters div{font-size:14px}nav{font-size:14px}button{padding:8px}#status{font-size:23px}}
+</style>
+<main>
+<h1>每首都拍得到吗？</h1>
+<nav><button id="demo">三段示例</button><button id="extra">加第四段</button><button id="local">用我的试片</button></nav>
+<div id="own" hidden>
+<p class="hint">只选已在本机的原片。同一设备、相同录制设置，至少两段。录音、开关防抖等有变化请重测。不会上传、保存或删除。</p>
+<input type="file" id="upload" accept="video/*" multiple>
+<label><input type="checkbox" id="same"> 这些片段用同一套设置拍摄</label>
+</div>
+<p id="samples"></p>
+<div id="inputs">
+<label>剩几首<input id="count" min="1" type="number" step="1"></label>
+<label>每首秒数<input id="sec" min="1" type="number" step="1"></label>
+<label>可用 MB<input id="free" min="0" type="number" step="1"></label>
+<label>留出 MB<input id="keep" min="0" type="number" step="1"></label>
+</div>
+<section aria-live="polite">
+<div id="budget"></div>
+<div id="meters" hidden>
+<div>按平均<i id="avgbar"></i><b id="avg"></b></div>
+<div>按高值<i id="highbar"></i><b id="high"></b></div>
+</div>
+<div id="status"></div>
+<div id="note"></div>
+</section>
+<details id="detail"><summary>核对原始大小和时长</summary><div id="raw"></div></details>
+<p class="hint">高值取样片里每秒最占空间的一段。现场可能更高。每拍几首就更新剩余空间和首数，再看缺口。</p>
+<p class="hint">1 MB = 1,000,000 字节。空间按整 MB 填，当前可用向下取整，预留向上取整。可用指设备当前剩余量，不含云端配额。勿输入设备总容量。</p>
+<p class="hint">示例来自自制无声测试片，不代表手机实拍。只有你自己录制的同设置试片才适合估算。若本地网页不能运行，换桌面浏览器。示例按钮保留当前输入，从自选切回示例时重置为示例数值。</p>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const ids=['count','sec','free','keep']
+const sample=[[739572,6],[878699,6],[5899266,6],[8390923,6]]
+let rows=[],mode='',rev=0,busy=false,err=''
+function draw(){
+ const own=mode==='local',ok=!own||el('same').checked
+ el('own').hidden=!own
+ for(const id of ['demo','extra','local'])el(id).setAttribute('aria-pressed',String(id===mode))
+ el('samples').textContent=(own?'我的试片':'无声示例')+' · '+rows.length+' 段'+(rows.length?' · 每秒最高是第 '+(rows.map(a=>a[0]/a[1]).indexOf(Math.max(...rows.map(a=>a[0]/a[1])))+1)+' 段':'')
+ el('raw').textContent=rows.map(([s,t],i)=>'第 '+(i+1)+' 段　'+s+' 字节 / '+t+' 秒').join('\n')
+ const [count,sec,free,keep]=ids.map(id=>el(id).valueAsNumber)
+ for(let id of ['budget','high','avg','note','status'])el(id).textContent=''
+ el('meters').hidden=true
+ const stop=t=>el('status').textContent=t
+ if(busy)return stop('正在读取，暂不判断')
+ if(err)return stop(err)
+ if(rows.length<2)return stop('请选择至少两段原片')
+ if(!ok)return stop('请确认每段试片的录制设置相同')
+ if(![count,sec,free,keep].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=1e8)||!count||!sec||count>1e4||sec>86400)return stop('请检查四项整数。首数和秒数要大于零')
+ if(free<keep)return stop('当前空间连预留都不够，先核对数值')
+ const t=count*sec,b=free-keep
+ const total=rows.reduce((a,x)=>a+x[0],0),secs=rows.reduce((a,x)=>a+x[1],0)
+ const mean=Math.ceil(total*t/(secs*1e6)),high=Math.max(...rows.map(([s,d])=>Math.ceil(s*t/(d*1e6))))
+ if(![high,mean].every(Number.isSafeInteger))return stop('读数异常，请重选')
+ el('budget').textContent='共 '+t+' 秒　可拍 '+free+' − '+keep+' = '+b+' MB'
+ el('meters').hidden=false
+ for(const [k,n] of [['avg',mean],['high',high]]){
+  el(k).textContent=n+' MB'
+  el(k+'bar').style.width=(100*n/Math.max(b,high))+'%'
+  el(k+'bar').style.background=n>b?'#9e3927':'#457894'
+ }
+ el('status').style.color=high>b?'#943524':'#13466b'
+ el('status').textContent=high>b?'按高值还差 '+(high-b)+' MB':high===b?'刚好用完，没有额外余量':'按高值还余 '+(b-high)+' MB'
+ el('note').textContent='要保留这 '+keep+' MB，拍前至少要有 '+(high+keep)+' MB 可用。只是估算。'
+}
+function select(id){
+ rev++;busy=false;err=''
+ const own=id==='local'
+ if(own||mode==='local'||!mode)ids.forEach((k,i)=>el(k).value=own?'':[12,45,550,100][i])
+ el('upload').value='';el('same').checked=false;el('detail').open=false
+ mode=id;rows=own?[]:sample.slice(0,id==='demo'?3:4);draw()
+}
+function probe(file){
+ return new Promise((resolve,reject)=>{
+  const v=document.createElement('video'),url=URL.createObjectURL(file)
+  v.preload='metadata';v.muted=true
+  const finish=valid=>{
+   const seconds=v.duration
+   clearTimeout(timer);v.onerror=v.onloadedmetadata=null;v.removeAttribute('src');URL.revokeObjectURL(url)
+   if(valid&&Number.isFinite(seconds)&&seconds>0&&file.size>0)resolve([file.size,seconds]);else reject()
+  }
+  const timer=setTimeout(()=>finish(false),10000)
+  v.onerror=()=>finish(false)
+  v.onloadedmetadata=()=>finish(v.videoWidth>0&&v.videoHeight>0)
+  v.src=url
+ })
+}
+el('upload').onchange=async()=>{
+ const n=++rev,files=Array.from(el('upload').files)
+ el('same').checked=false;rows=[];err='';busy=true;draw()
+ if(files.length>20){err='每次最多读取20段，请重选';busy=false;draw();return}
+ let arr=[]
+ try{for(const f of files){arr.push(await probe(f));if(n!==rev)return}}
+ catch{if(n!==rev)return;arr=[];err='有片段读不出，请重选本机可播放的原片'}
+ if(n!==rev)return
+ busy=false;rows=arr;draw()
+}
+for(const id of ['demo','extra','local'])el(id).onclick=()=>select(id)
+el('same').onchange=draw
+for(const id of ids)el(id).oninput=draw
+select('demo')
+</script></html>
