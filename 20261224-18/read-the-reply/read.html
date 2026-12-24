@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>同事这句话，怎么接？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f7f4;font:16px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#20242a}
+main{max-width:528px;padding:10px 15px 24px;margin:auto;overflow-wrap:anywhere}header,nav,.row{display:flex;align-items:center;gap:7px}header{justify-content:space-between;padding-bottom:7px;border-bottom:1.7px solid}header b{letter-spacing:.5px}header small{color:#66564c;font-size:13px}
+nav{margin-top:9px}button,textarea{font:inherit;color:inherit;border:1px solid #bbb8b1;border-radius:6px;background:#fff;padding:7px 4px;cursor:pointer;min-height:36px}
+button{font-size:15px;flex:1;line-height:1.23}button:disabled{opacity:.52;cursor:default}button.on,#advance{background:#20242a;color:white;border-color:#20242a}
+button:focus-visible{outline:3px solid #a53e2b}
+#scene{font-size:16px;color:#604d40;margin:14px 0 4px}
+#speech{font:600 29px/1.21 Georgia,serif;letter-spacing:-.4px;margin:0 0 10px}mark{color:#842719;background:#ffe0b2;padding:0 .06em}
+#more{font:500 19px/1.24 -apple-system,BlinkMacSystemFont,sans-serif;padding:2px 0 2px 10px;margin:10px 0;border-left:3px solid #87603b}
+#choose button{font-weight:580;font-size:16px;padding:9px 1px}
+#choose .good{background:#d5e8dd;color:#16362c;border-color:#6c847a}
+#choose .bad{background:#ffdfd9;color:#852d20;border-color:#ba705f}
+#ask{font-size:14px;color:#644f3b;margin:6px 0}#answer{margin-top:11px;border-top:1px solid #bcb6aa;padding-top:9px}
+#verdict{font-size:18px}#why{font-size:16px;margin:3px 0 6px}#say{font-size:16px;color:#254d45;font-weight:550}
+#controls{margin-top:13px}#controls button{font-size:14px}#feedback{color:#922c22}#count{font-size:14px}
+details{border-top:1px solid #bdb8ad;margin-top:15px;padding-top:12px;font-size:15px}summary{cursor:pointer;font-weight:600}
+textarea{width:100%;padding:8px;font-size:15px;cursor:text;margin:3px 0}
+</style>
+<main>
+<header><b>同事这句话，怎么接？</b><small id="count"></small></header>
+<nav><button id="pair">看片头</button><button id="news">接项目</button><button id="cut">剪镜头</button><button id="ticket">卖票</button></nav>
+<div id="scene"></div><div id="speech"></div><div id="more" hidden></div>
+<div id="ask"></div><div class="row" id="choose"><button id="one"></button><button id="two"></button><button id="three"></button></div>
+<section id="answer" hidden><b id="verdict"></b><div id="why"></div><div id="say"></div></section>
+<div class="row" id="controls"><button id="back">上一题</button><button id="advance">下一题</button><button id="miss">重练错题</button></div>
+<details id="panel"><summary>换成自己的对话 · 导入练习</summary>
+<p>这是离线练习页，只显示写好的题。示例为自拟熟人私聊，含粗俗表达，别在正式沟通里照说。作答时只凭眼前的原文。不够就选“还不能定”。</p>
+<p>隐去人名和敏感内容，把对话和同目录的 SKILL.md 交给 AI，要求只给网页导入用的 JSON。先自己核对答案，再粘贴。每道题七项，例子见“填入示例”。刷新或点顶部场景返回内置题。导入仅存在当前页面内存里。</p>
+<textarea rows="5" id="raw" aria-label="导入练习"></textarea><div class="row"><button id="demo">填入示例</button><button id="load">导入</button><button id="erase">清空</button></div><p role="status" id="feedback"></p>
+</details>
+</main>
+<script>
+const deck=[["同事看了我剪的片头","This is the shit.","Keep this opening.",["嫌这版差","夸这版","还不能定"],2,"这里的 the shit 是夸“太棒了”。下一句还让你保留片头。","Glad you like it! 很高兴你喜欢！"],["同事看了我剪的片头","This is shit.","Can we try another opening?",["嫌这版差","夸这版","还不能定"],1,"少了 the，通常就是“这太烂了”。还问能不能换个片头。","What would you change? 你觉得哪儿要改？"],["我说，咱们拿下这个项目了","No shit.","",["不敢相信","嫌我啰嗦","还不能定"],3,"可以是“真的假的”，也可以是“这还用你说”。这里没有语音，也没有下文。","Have you heard? 你听说了吗？"],["我说，咱们拿下这个项目了","No shit.","Wait, they picked us? Are you sure?",["不敢相信","嫌我啰嗦","还不能定"],1,"“他们选了我们？你确定？”他还在确认消息，更像“真的假的”。","Yes, we got it! 对，拿下了！"],["我说，咱们拿下这个项目了","No shit.","You've already told me three times today.",["不敢相信","嫌我啰嗦","还不能定"],2,"“你今天已经说过三遍了。”听起来像“这还用你说”。","Sorry, I got excited. 抱歉，太激动了。"],["同事刚看完播放量","Holy shit!","We got a million views!",["嫌做得差","拒绝","惊讶"],3,"“天啊！有一百万次播放了！”吃惊的是数字，不是冲谁发火。","That's amazing! 太棒了！"],["同事在说另一组的拍摄经历","They're full of shit.","They said they shot it all in one take. I saw the outtakes.",["不信他们","夸拍得好","还不能定"],1,"“他们说一条过，我看过废片。”他觉得对方在瞎扯。仅能确认他的态度。","What did you see? 你看到了什么？"],["同事指着视频里的一个镜头","This is the shit I asked you to cut.","Why is it still in the video?",["夸这版","要求剪掉","还不能定"],2,"“这就是我叫你剪掉的那段。”读到 cut 再停。下一句还问怎么仍在片子里。","Which part should go? 具体剪掉哪段？"],["同事看了视频，能发了吗","This is the shit.","Don't post it yet.",["马上发布","整条重剪","先别发"],3,"前一句像是喜欢，后一句明确说先别发。要等多久、改哪里，都没说。","What should I wait for? 需要等什么呢？"],["我说周六的票卖光了","No shit.","Seriously? Every seat?",["嫌我重复","想确认","还不能定"],2,"“真的？每个座位？”更像想确认。","Yes, every seat. 对，全卖完了。"],["我说周六的票卖光了","No shit.","I sent you those numbers an hour ago.",["嫌我重复","想确认","还不能定"],1,"“一小时前就是我把数据发给你的。”这里更像在说他早就知道。","Thanks for the update. 谢谢你的消息。"]];/*end*/
+const el=k=>document.getElementById(k),choices=['one','two','three'],links={pair:0,news:2,cut:7,ticket:9};
+let data=deck,idx=0,pick=0,wrong=new Set(),retry=false;
+function line(parent,s,word){
+ parent.replaceChildren();const n=word?s.indexOf(word):-1;
+ if(n<0){parent.textContent=s;return}
+ parent.append(s.slice(0,n));const m=document.createElement('mark');m.textContent=word;parent.append(m,s.slice(n+word.length))
+}
+function view(){
+ const [state,quote,next,opts,key,why,say]=data[idx],built=data===deck;
+ for(let [k,n] of Object.entries(links))el(k).classList.toggle('on',built&&idx>=(n)&&idx<({pair:2,news:5,cut:9,ticket:11}[k]));
+ el('count').textContent=(built?'自拟':'导入')+' · '+(idx+1)+' / '+data.length;
+ el('scene').textContent=state;
+ const emph=built&&pick?['the','shit','','','','Holy','full of','I asked you to cut','the','',''][idx]:'';
+ line(el('speech'),quote,emph);
+ el('more').hidden=!next;line(el('more'),next,built&&pick?['Keep','another','','Are you sure','three times','million','outtakes','still','yet','Every seat','an hour ago'][idx]:'');
+ el('ask').textContent=retry?'错题重练，先看整句':built&&idx===8?'下一步怎么做？':'你怎么理解？';
+ choices.forEach((k,j)=>{const b=el(k);b.textContent=opts[j];b.className=pick?(j+1===key?'good':pick===j+1?'bad':''):''});
+ el('answer').hidden=!pick;
+ el('verdict').textContent=pick?(pick===key?'选对了 · ':'再看一句 · ')+opts[key-1]:'';
+ el('why').textContent=pick?why:'';el('say').textContent=pick?'可回　'+say:'';
+ el('back').disabled=idx===0;
+ el('advance').textContent=!built?'下一题':idx===0?'去掉 the':idx===2?'看下一句':idx===3||idx===9?'换下一句':idx===10?'回第一题':'下一题';
+ el('miss').textContent='重练错题'+(wrong.size?' '+wrong.size:'');el('miss').disabled=!wrong.size
+}
+function select(n,again=false){idx=n;retry=again;pick=0;view()}
+function answer(n){
+ if(pick)return;
+ pick=n;
+ if(pick!==data[idx][4])wrong.add(idx);else wrong.delete(idx);
+ view()
+}
+choices.forEach((k,j)=>el(k).onclick=()=>answer(j+1));
+el('advance').onclick=()=>select((idx+1)%data.length);el('back').onclick=()=>select(Math.max(0,idx-1));
+el('miss').onclick=()=>{if(wrong.size)select(wrong.values().next().value,true)};
+for(const [k,n] of Object.entries(links))el(k).onclick=()=>{if(data!==deck){data=deck;wrong.clear()}select(n)};
+const clean=x=>typeof x==='string'&&x.trim().length>0&&[...x].length<=130;
+function valid(r){return Array.isArray(r)&&r.length===7&&clean(r[0])&&clean(r[1])&&typeof r[2]==='string'&&[...r[2]].length<=130&&Array.isArray(r[3])&&r[3].length===3&&r[3].every(v=>clean(v)&&[...v].length<=10)&&new Set(r[3].map(v=>v.trim())).size===3&&Number.isInteger(r[4])&&r[4]>=1&&r[4]<=3&&clean(r[5])&&clean(r[6])}
+el('load').onclick=()=>{
+ try{const raw=el('raw').value;if(raw.length>80000)throw Error();const q=JSON.parse(raw);if(!Array.isArray(q)||q.length<1||q.length>30||!q.every(valid))throw Error();
+ data=q;wrong.clear();select(0);el('feedback').textContent='已导入，答案由题目提供。';el('panel').open=false
+ }catch(e){el('feedback').textContent='格式有误，原题已保留。请核对七项、选项和序号。'}
+};
+el('demo').onclick=()=>el('raw').value=JSON.stringify(deck.slice(-2));el('erase').onclick=()=>{el('raw').value='';el('feedback').textContent='';data=deck;wrong.clear();select(0)};
+view();window.ready=true;
+</script></html>
