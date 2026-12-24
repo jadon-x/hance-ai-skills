@@ -1,0 +1,260 @@
+<!doctype html><html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>雪地送信，树挡住了邮差怎么办？</title>
+<style>
+*{box-sizing:border-box}body{background:#fffcf6;color:#282922;font:16px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0}main,aside{width:min(100%,700px);margin:0 auto;padding:12px}
+header{display:flex;justify-content:space-between;align-items:center;color:#685e54;font-size:14px}
+header b{color:#99432e;font-size:15px;letter-spacing:.04em}
+h1{margin:10px 0 9px;font-size:clamp(22px,6.2vw,30px);line-height:1.35}
+canvas{width:100%;display:block;image-rendering:pixelated;aspect-ratio:320/182;touch-action:pan-y}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:5px;font-size:15px;font-weight:550;background:#fffefa;border:1px solid #bebcb0;min-height:39px;padding:5px 8px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:10px 0 10px}
+.active{background:#302e27;color:white;border-color:#302e27}
+#status{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #d4cec2;padding:3px 0 8px;gap:8px;font-size:16px}
+#status strong{font-size:17px;color:#a13f23}#status strong.safe{color:#1a654d}
+#memo{margin:7px 0;font-size:15px}
+#strip{display:flex;gap:10px;align-items:center;margin:10px 0}
+#walk{background:#963923;color:white;border-color:#963923;min-width:72px}
+input[type=range]{flex:1;min-width:0;accent-color:#a0402b;height:30px}
+#stops,#test{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#test{grid-template-columns:1fr 1fr;margin-top:9px}
+#hint{margin:9px 0 1px;font-size:13px;color:#626158}
+aside{padding:0 13px 30px;font-size:15px}details{padding:11px 0;border-top:1px solid #d4cec2}
+summary{font-weight:bold;cursor:pointer}
+textarea{display:block;width:100%;padding:8px;margin:8px 0;height:94px;font-family:monospace}
+#error{color:#97341e}
+@media(max-width:365px){nav button{font-size:14px;padding:3px 0}#hint{font-size:12px}#status,#status strong{font-size:15px}}
+</style>
+<main>
+<header><b>韩策　/　雪地送信</b><span>可操作的像素场景</span></header>
+<h1>邮差躲进树后，还能看见谁？</h1>
+<canvas id="map" width="320" height="182" aria-label="雪地邮差、松树、隐藏的礼盒和信箱"></canvas>
+<nav aria-label="遮挡方式"><button id="normal">不处理</button><button id="fade">整树变淡</button><button id="hole">开圆窗</button><button id="ghost">补人影</button></nav>
+<div id="status"><b id="man"></b><strong id="leak"></strong></div>
+<p id="memo"></p>
+<div id="strip"><button id="walk">走一趟</button><input type="range" id="position" min="32" max="248" step="1" value="149" aria-label="邮差位置"></div>
+<div id="stops"><button id="middle">停在树后</button><button id="front">走到树前</button><button id="away">走出树后</button></div>
+<div id="test"><button id="far">礼物放远</button><button id="near">挪到手边</button></div>
+<p id="hint">拖动滑杆逐步看，或用左右方向键。检测结果取自画面。</p>
+</main>
+<aside>
+<details><summary>礼物怎么算露出来了？</summary>
+<p id="num"></p>
+<p>同样的位置和绘制顺序，另画一帧只拿走礼盒，逐点比较礼盒所在的小块画面。只要颜色变了，就记为有露出。人也用相同方法核对。数值不代表玩家一定能认出来。</p>
+<p>树变淡时保留四成不透明度。开窗是让圆圈里的树消失。人影只补被挡住的邮差，挡在他旁边的枝叶都保留。走到树前时原人物在最上面，无需人影。</p></details>
+<details><summary>换个距离试试</summary>
+<p>这张图宽 320 个像素。邮差横坐标 x 取 32 到 248，礼物横坐标 gift 取 135 到 193，圆窗半径 radius 取 14 到 40，均填整数。示意页只调整这三个参数。你自己的游戏需要将 SKILL.md 和可分享的绘制代码交给 AI，另在项目里试。</p>
+<textarea id="raw" maxlength="500" aria-label="三个试验参数"></textarea>
+<button id="sample">填入示例</button> <button id="load">按参数试</button> <button id="reset">恢复</button>
+<p role="alert" id="error"></p></details>
+</aside>
+<script>
+const W=320,H=182;
+function canvas(){const c=document.createElement('canvas');c.width=W;c.height=H;return c}
+function painter(c){
+ const p=c.getContext('2d',{willReadFrequently:true});p.imageSmoothingEnabled=false;
+ const box=(x,y,w,h,col)=>{p.fillStyle=col;p.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+ function oval(x,y,a,b,col){for(let i=-b;i<=b;i++){const h=Math.round(a*Math.sqrt(1-i*i/(b*b)));box(x-h,y+i,2*h+1,1,col)}}
+ function line(x,y,a,b,col,size=1){const n=Math.max(Math.abs(a-x),Math.abs(b-y),1);for(let i=0;i<=n;i++)box(x+(a-x)*i/n,y+(b-y)*i/n,size,size,col)}
+ return {p,box,oval,line}
+}
+let seed=73;function rand(n){seed=(seed*16807)%2147483647;return Math.floor(seed*n/2147483647)}
+const bg=canvas(),pine=canvas(),boy=canvas(),present=canvas(),shade=canvas();
+function fir(c,x,y,h,far=false){
+ const {p,box,oval,line}=painter(c);
+ const u=h/128;
+ const R=(a,b,w,l,color)=>box(x+Math.round(a*u),y+Math.round(b*u),Math.ceil(w*u),Math.ceil(l*u),color);
+ R(-7,-39,14,39,far?'#687c84':'#412e33');R(-5,-33,6,31,far?'#879497':'#8d5242');
+ const colors=far?['#4b7282','#628997','#83a5b0','#b6ced4','#e1eeee']:['#183a49','#245864','#34767c','#9ebecf','#f8fbf6'];
+ function layer(top,base,w){
+  const z=base-top;
+  for(let j=0;j<z;j++){
+   let l=Math.max(2,Math.floor(w*Math.pow(j/z,1.1)/2)*2);
+   let b=top+j;
+   R(-l,b,l*2+1,2,colors[0]);if(l>3){R(-l+1,b,l+Math.floor(l*.52),2,colors[1]);R(-l+2,b,Math.max(1,l*.66),2,colors[2])}
+  }
+  for(let a=-w;a<w;a+=6){let f=Math.round(8*(Math.abs(a)/w)**2);let len=3+rand(7);
+   R(a,base-f,7,len,colors[0]);R(a+1,base-f,4,len-2,a>0?colors[1]:colors[2]);
+  }
+  for(let j=0;j<z-5;j++){
+   let l=Math.max(2,Math.floor((w-3)*(j/(z-5))**1.23/2)*2);
+   R(-l,top+j,l*2+1,1.5,colors[3]);R(-l,top+j,l*1.44+1,1.5,colors[4]);
+  }
+  for(let a=-w+3;a<w-5;a+=5){
+   let fall=rand(6)+1,high=Math.round((1-Math.abs(a)/w)*3);
+   R(a,base-7-high,6,fall+high+2,colors[3]);R(a,base-7-high,5,fall+high-1,colors[4])
+  }
+  if(!far)for(let i=0;i<13;i++){
+   let r=rand(w),yy=base-3+rand(6);R(r-4,yy,rand(4)+1,1,colors[2]);
+   if(i%4===0)R(-r,base-7-rand(4),3,1,'#daeaf1')
+  }
+ }
+ layer(-91,-20,62);layer(-100,-40,52);layer(-114,-63,40);layer(-132,-86,26);
+}
+function landscape(){
+ const {p,box,oval,line}=painter(bg);
+ box(0,0,W,H,'#f9d4ab');box(0,0,W,18,'#b5c9cd');box(0,18,W,8,'#ddd5c9');
+ oval(233,25,14,14,'#fff4c8');
+ for(let n=0;n<12;n++)box(rand(W),12+rand(24),8+rand(21),1,'#f8e8cb');
+ for(let j=0;j<W;j+=2){
+  let y=Math.round(42+13*Math.sin(j*.062)+3*Math.cos(.173*j));box(j,y,2,78,'#8ea9bc');box(j,y,2,rand(7)+3,'#faf5df');
+  let h=48+8*Math.cos(j*.082)+rand(8);box(j,h,2,62,'#7191a2')
+ }
+ for(let t=0;t<24;t++)fir(bg,13*t+rand(8),76+rand(7),24+rand(17),true);
+ box(0,73,320,109,'#d1e2ec');
+ for(let i=0;i<112;i++)box(rand(W),75+rand(105),3+rand(13),rand(2)+1,'#f0f5ee');
+ oval(250,101,94,23,'#edf4f4');
+ for(let t=0;t<9;t++)fir(bg,73+t*21,85+rand(12),25+rand(18),true);
+ // 木屋
+ oval(42,95,55,8,'#aec6d4');
+ box(7,58,73,36,'#643d37');box(10,59,41,35,'#ba6541');
+ for(let i=0;i<7;i++){box(11,62+i*5,39,1,'#8c4437');box(53,62+i*5,25,1,'#412d32')}
+ for(let i=0;i<25;i++){box(6+i,60-i,51-2*i,1,'#ad573d');box(31+i,36+i,30,1,'#4d4651')}
+ box(56,30,8,18,'#63373a');box(54,28,12,4,'#4e3334');box(54,26,12,3,'#f5f4e7');
+ for(let i=0;i<3;i++)oval(60+i*4,22-i*5,3+i,2,'#ffefda');
+ for(let i=0;i<24;i++){box(31+i,34+i,30,3,'#eaf2eb');if(i===21)box(31+i,34+i,30,4,'#a6c0cf')}
+ line(3,60,30,33,'#4d3033',5);line(30,33,56,59,'#4d3033',5);
+ line(2,58,30,30,'#fff8e9',4);line(30,30,58,58,'#fff8e9',4);
+ box(8,62,4,32,'#6a3835');box(46,62,4,32,'#6a3835');
+ for(let x of [16,60]){box(x-2,66,16,17,'#542f33');box(x,68,12,12,'#ffbe59');box(x+1,68,9,7,'#ffea97');box(x+5,68,2,12,'#794437');box(x,73,12,2,'#794437');box(x-3,81,17,2,'#f5f3e1')}
+ box(33,69,10,25,'#382d36');box(35,72,6,19,'#794333');box(39,81,2,2,'#ffcd65');
+ box(29,92,18,3,'#9a6a4c');box(25,95,26,4,'#eee8d7');
+ fir(bg,89,98,64,true);fir(bg,294,103,79,true);fir(bg,-3,111,53,true);
+ // 雪地小道与车辙
+ for(let j=0;j<W;j++){let y=Math.round(119+4*Math.sin(j/35));box(j,y-12+rand(3),1,24+rand(5),'#f0e2c7');box(j,y+10,1,2,'#d7cbc3')}
+ for(let n=0;n<92;n++){let x=rand(W),y=119+4*Math.sin(x/35);box(x,y-8+rand(18),1+rand(4),rand(2)+1,'#d6bfab')}
+ for(let x=0;x<328;x+=4)if(x<20||x>61){box(x,93,4,4,'#875440');box(x,92,4,2,'#fbf8ee');if(x%20===0){box(x,89,5,14,'#724537');box(x,88,5,3,'#fef8ed')}}
+ oval(158,149,60,10,'#a8c2d2');oval(156,147,47,7,'#98b5c6');
+ // 信箱与封口
+ box(267,104,5,24,'#5e4940');box(259,95,21,18,'#702c31');box(261,94,16,16,'#c43d34');box(257,94,24,4,'#fef8e7');box(263,99,11,3,'#592a30');box(263,105,11,4,'#fff2d6');box(278,87,2,18,'#752f33');box(280,87,6,5,'#e14635');
+ for(let x of [4,33,73,240,302]){oval(x,154+rand(15),18,9,'#aec7d4');oval(x,150+rand(15),15,6,'#f7faf5')}
+ for(let x of [12,54,275,318])fir(bg,x,185,42+rand(30),true);
+ for(let n=0;n<120;n++){let x=rand(W),y=rand(168);box(x,y,n%5?1:2,1,'#fffbeb')}
+ fir(pine,160,155,130)
+}
+function courier(x,y,t=0){
+ const {p,box,oval,line}=painter(boy);p.clearRect(0,0,W,H);
+ const gait=Math.sin(t),swing=Math.round(3*gait),bob=Math.round(Math.abs(gait)*2);
+ x=Math.round(x);y=Math.round(y);
+ const r=(u,v,w,h,c)=>box(x+u,y+v-bob,w,h,c);
+ for(let i of [-1,1]){
+  const u=i>0?1:-5;
+  line(x+u,y-7-bob,x+u+swing*i,y-3,'#382934',4);
+  box(x+u+swing*i,y-2-(i*gait>0?bob:0),6,3,'#422836')
+ }
+ r(-6,-15,12,10,'#3b3240');r(-5,-15,10,9,'#cd642f');r(-4,-14,7,7,'#ffab42');
+ r(-8,-14,5,8,'#593734');r(-7,-13,3,5,'#af6736');
+ r(-6,-24,12,10,'#3b2830');r(-4,-22,10,6,'#ffcf9b');r(3,-21,2,2,'#332936');r(-2,-19,3,2,'#f09066');
+ r(-7,-27,12,6,'#9e2630');r(-4,-29,7,3,'#df4234');r(-2,-31,4,3,'#fff9e5');r(-6,-26,10,3,'#ee4933');r(-7,-23,14,2,'#fff2d5');
+ r(-6,-16,13,3,'#b42c2b');r(-12,-15,7,2,'#e0412b');r(-15,-14+swing/2,5,2,'#e0412b');
+ r(3-swing,-13,5,6,'#3e3034');r(4-swing,-12,3,4,'#d95626');r(5-swing,-9,3,3,'#f9d3a1');
+ r(3,-12,8,6,'#65422c');r(4,-11,6,4,'#fff7d9');r(6,-10,2,2,'#df4532')
+}
+function gift(x,y){
+ const {p,box}=painter(present);p.clearRect(0,0,W,H);
+ box(x-7,y-12,14,13,'#54282d');box(x-6,y-9,12,9,'#c84032');box(x-7,y-12,14,4,'#ef5931');
+ box(x-2,y-12,4,12,'#ffdd55');box(x-6,y-16,5,4,'#ffcb45');box(x+1,y-16,5,4,'#ffcb45');box(x-2,y-14,4,3,'#fcf2ab')
+}
+landscape();
+
+const el=k=>document.getElementById(k),scene=el('map');
+const modeNames=['normal','fade','hole','ghost'],PINE=pine.getContext('2d').getImageData(0,0,W,H).data;
+const comparison=canvas(),copy=canvas(),mask=canvas();
+let x=149,gy=191,radius=25,mode=0,front=false,running=false,entered=0,walkId=0;
+let stats={};
+function hits(x,y){
+ const data=boy.getContext('2d').getImageData(x-18,y-37,34,40).data;
+ for(let j=0;j<40;j++)for(let i=0;i<34;i++){
+  const k=(j*34+i)*4+3;
+  if(data[k]&&PINE[4*((y-37+j)*W+x-18+i)+3])return true
+ }
+ return false
+}
+function prepare(x,y,hit){
+ const {p}=painter(shade);p.clearRect(0,0,W,H);p.drawImage(pine,0,0);
+ if(!hit)return;
+ if(mode===2){
+  p.save();p.globalCompositeOperation='destination-out';p.beginPath();p.arc(x,y-15,radius,0,Math.PI*2);p.fill();p.restore()
+ }
+ if(mode===3){
+  const c=painter(mask).p;c.clearRect(0,0,W,H);
+  c.drawImage(boy,0,0);c.globalCompositeOperation='source-in';
+  c.fillStyle='#fff7bd';c.fillRect(0,0,W,H);c.globalCompositeOperation='destination-in';c.drawImage(pine,0,0);
+  c.globalCompositeOperation='source-over';
+  const z=c.getImageData(x-18,y-37,34,40),s=new Uint8ClampedArray(z.data);
+  for(let j=1;j<39;j++)for(let i=1;i<33;i++){
+   const k=4*(j*34+i);if(!s[k+3])continue;
+   if(!s[k-1]||!s[k+7]||!s[k-136+3]||!s[k+136+3]){
+    z.data[k]=68;z.data[k+1]=35;z.data[k+2]=50
+   }
+  }
+  c.putImageData(z,x-18,y-37)
+ }
+}
+function layer(c,hit,useMan=true,useGift=true){
+ const {p}=painter(c);
+ p.drawImage(bg,0,0);if(useGift)p.drawImage(present,0,0);
+ if(useMan&&!front)p.drawImage(boy,0,0);
+ p.globalAlpha=hit&&mode===1?.4:1;p.drawImage(shade,0,0);p.globalAlpha=1;
+ if(front&&useMan)p.drawImage(boy,0,0);
+ if(hit&&mode===3&&useMan)p.drawImage(mask,0,0)
+}
+function diff(a,b,x,y,w,h){
+ const A=a.getContext('2d').getImageData(x,y,w,h).data,B=b.getContext('2d').getImageData(x,y,w,h).data;
+ let n=0;for(let i=0;i<A.length;i+=4)if(A[i]!==B[i]||A[i+1]!==B[i+1]||A[i+2]!==B[i+2])n++;
+ return n
+}
+function hot(k,on){el(k).classList.toggle('active',on);el(k).setAttribute('aria-pressed',String(on))}
+function draw(cycle=0){
+ const y=front?159:122;
+ courier(x,y,cycle);gift(gy,122);
+ const hit=!front&&hits(x,y);prepare(x,y,hit);
+ layer(scene,hit);layer(comparison,hit,true,false);layer(copy,hit,false,true);
+ const giftPx=diff(scene,comparison,gy-8,104,17,21),personPx=diff(scene,copy,x-18,y-37,34,40);
+ stats={x,gy,radius,front,mode,hit,giftPx,personPx};
+ el('position').value=x;
+ modeNames.forEach((k,i)=>hot(k,mode===i));
+ hot('near',gy===166);hot('far',gy===191);
+ el('man').textContent=!personPx?'邮差被挡住了':hit&&mode===3?'能看到人影':'能看到邮差';
+ el('leak').textContent=giftPx?'礼物露出来了':'礼物没露出来';
+ el('leak').className=giftPx?'':'safe';
+ let note=!hit?(front?'邮差走到树前了，直接画本人。':'邮差和树错开了，树恢复原样。'):
+  ['树照常挡住后面的东西，试试把整棵树调淡。','整棵树只留四成颜色。看看红帽子旁边。','圆窗跟着邮差走。拖动滑杆，看看窗边。','仅在被挡住的身体上补色，旁边的树枝没动。'][mode];
+ if(x===248&&!front)note='到信箱了。可以换种画法，再走一趟。';
+ el('memo').textContent=note;
+ el('num').textContent='这帧拿掉礼物，有 '+giftPx+' 个像素变色。拿掉邮差，另有 '+personPx+' 个像素变色。';
+ el('walk').textContent=running?'暂停':'走一趟'
+}
+function stop(){running=false;cancelAnimationFrame(walkId)}
+function atX(n,f=false){stop();x=Math.round(Math.max(32,Math.min(248,n)));front=f;draw()}
+function walkStep(t){
+ if(!running)return;
+ const q=Math.min(1,Math.max(0,(t-entered)/5500));x=Math.round(32+q*216);
+ running=q<1;draw(q*16*Math.PI);
+ if(running&&!window.frameMode)walkId=requestAnimationFrame(walkStep)
+}
+el('walk').onclick=()=>{
+ if(running){stop();draw();return}
+ front=false;entered=window.frameMode?window.movieMs:performance.now();running=true;walkStep(entered)
+};
+modeNames.forEach((k,i)=>el(k).onclick=()=>{mode=i;draw()});
+el('middle').onclick=()=>atX(149);el('front').onclick=()=>atX(149,true);el('away').onclick=()=>atX(237);
+el('far').onclick=()=>{gy=191;draw()};el('near').onclick=()=>{gy=166;draw()};
+el('position').oninput=e=>atX(+e.target.value);
+document.addEventListener('keydown',e=>{
+ if(e.target===el('raw')||e.target===el('position')||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();atX(x+(e.key==='ArrowRight'?2:-2))}
+});
+el('sample').onclick=()=>{el('raw').value=JSON.stringify({x:156,gift:188,radius:38})};
+el('load').onclick=()=>{
+ try{
+  let v=JSON.parse(el('raw').value);
+  if(!v||typeof v!=='object'||Object.keys(v).sort().join()!=='gift,radius,x'||!Object.values(v).every(Number.isInteger)||v.x<32||v.x>248||v.gift<135||v.gift>193||v.radius<14||v.radius>40)throw 0;
+  gy=v.gift;radius=v.radius;mode=2;atX(v.x);
+  el('error').textContent='已切到开圆窗，半径 '+radius+'。可点补人影作比较。'
+ }catch(e){el('error').textContent='参数不符，保留原画面。请检查三个整数和取值范围。'}
+};
+el('reset').onclick=()=>{el('raw').value=el('error').textContent='';mode=0;gy=191;radius=25;atX(149)};
+draw();window.ready=true;</script></html>
