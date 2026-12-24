@@ -1,0 +1,155 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>一笔弧线，一只猫</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf9f6;font:16px/1.46 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#242524;font-variant-numeric:tabular-nums}
+main{max-width:510px;margin:auto;padding:0 13px 24px}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{height:40px;border-bottom:1.6px solid #25262b}header b{font-size:17px}header span{font-size:14px}
+nav{margin:8px 0}button{font:inherit;font-size:14px;flex:1;color:inherit;background:white;border:1px solid #bdbab1;padding:6px 3px;min-height:34px;border-radius:6px;cursor:pointer;white-space:nowrap}
+button:disabled{opacity:.5;cursor:default}button.on{background:#242625;color:white;border-color:#242625}button:focus-visible{outline:3px solid #9a441e}
+#art svg{display:block;width:100%;height:auto}#art{border:1px solid #d3d2c6}
+#result{margin:9px 0 2px;display:block;font-size:18px}#reason{font-size:15px;min-height:23px;margin-bottom:8px}
+.warn{color:#a3311a}#tools button{font-size:14px}#height{flex:1;min-width:70px;accent-color:#313332}
+#bar{margin:11px 0;font-size:15px}#bar span{width:49px;text-align:right}details{border-top:1px solid #ccc7bc;padding:11px 0}summary{font-weight:bold;cursor:pointer}p{margin:9px 0}
+</style>
+<main>
+<header><b>一笔弧线，一只猫</b><span id="badge"></span></header>
+<nav><button id="bare">原线</button><button id="rain">躲雨</button><button id="boat">接小猫</button><button id="sub">看鱼</button></nav>
+<div id="art"></div>
+<b id="result" aria-live="polite"></b><div id="reason"></div>
+<div id="tools" class="row"><button id="pattern">换伞面</button><button id="lock">不许翻转</button><button id="overlay">叠原线</button><button id="export">存草图</button></div>
+<div class="row" id="bar"><label for="height">弧线高度</label><input type="range" min="40" max="100" value="88" step="1" id="height"><span id="meter"></span></div>
+<details><summary>怎么玩，怎么看结果</summary><p>先只看原线，给黑猫想个动作。点“躲雨”后试换伞面。把伞翻过来能当小船。开启“不许翻转”会回到允许的图，再找不用倒转弧线的画法。虚线只核对你当前选的高度。</p>
+<p>试着在“看鱼”里先调到 88 格，再调到 48 格。玻璃罩不能穿过耳尖。只检查两个耳尖中心点，没检查笔画宽度、身体或其他草图的穿插。贴线时记得再留点余量。</p>
+<p>页面可以在本地改弧高、换稿和下载当前矢量图。虚线不随草图导出。这里是用代码做好的三种构图，不联网、不调用模型。换自己的线或角色，请把材料交给 AI 重新构图。</p></details>
+</main>
+<script>
+const el=k=>document.getElementById(k),ns='http:'+String.fromCharCode(47,47)+'www.w3.org/2000/svg';
+let mode='bare',h=88,pattern=0,lock=false,overlay=false;
+const ink='#202835',ivory='#fff0ce',red='#e95338',yellow='#f6be46',aqua='#7fcec8',sea='#368c9e',deep='#246377',milk='#fffdf1';
+let svg;
+const add=(parent,tag,attrs)=>{let x=document.createElementNS(ns,tag);for(let k in attrs)x.setAttribute(k,attrs[k]);parent.append(x);return x};
+const path=(p,d,fill='none',stroke=ink,sw=2)=>add(p,'path',{d,fill,stroke,'stroke-width':sw});
+const dot=(p,cx,cy,r,fill,s='none',w=1.4)=>add(p,'circle',{cx,cy,r,fill,stroke:s,'stroke-width':w});
+const rect=(p,x,y,width,height,fill)=>add(p,'rect',{x,y,width,height,fill});
+const group=(p,transform)=>add(p,'g',{transform});
+const arc=()=> 'M -100 0 Q 0 '+(-2*h)+' 100 0';
+function cat(parent,x,y,scale=1,fur=ink,mirror=false){
+ const g=group(parent,'translate('+x+' '+y+') scale('+(mirror?-scale:scale)+' '+scale+')');
+ path(g,'M -10 -6 Q-32 1 -41 -13 Q-48 -24 -39 -26 Q-32 -28 -33 -18','none',fur,7);
+ path(g,'M -17 -1 Q-22 -12 -10 -29 L10 -29 Q16 -16 17 -1Z',fur,fur,2);
+ path(g,'M-19 -48 L-20 -66 L-8 -55 Q0 -58 8 -55 L20 -66 L19 -47 Q24 -26 3 -24 Q-22 -24 -19 -48Z',fur,ink,1.8);
+ path(g,'M-17 -53 L-18 -61 L-11 -55 M12 -55 L18 -61 L17 -53','#f49c87','none');
+ for(let a of [-5,11]){dot(g,a,-43,6.4,ivory);dot(g,a+2,-44,3.6,ink);dot(g,a+3,-45,1,milk)}
+ path(g,'M1 -37 L7 -37 L4 -34Z','#ed8567','none');
+ path(g,'M-9 -36 L-26 -38 M-9 -33 L-26 -31 M14 -36 L27 -38 M14 -33 L27 -30','none',fur===ink?'#99836e':ink,1);
+ path(g,'M-14 -24 Q0 -20 14 -24 L14 -18 Q0 -15 -14 -19Z',red,ink,1);
+ path(g,'M-11 -21 Q-29 -23 -36 -13 L-25 -16 L-23 -12Z',red,ink,1);
+ dot(g,5,-17,3.5,yellow,ink,1);
+ path(g,'M -8 -1 H-2 M7 -1 H13','none',ivory,3.1);return g
+}
+function fish(x,y,s,col,flip=false){
+ const g=group(svg,'translate('+x+' '+y+') scale('+(flip?-s:s)+' '+s+')');
+ path(g,'M-18 0 Q-5 -20 15 -6 L27 -14 L26 12 L15 6 Q-6 18 -18 0Z',col,ink,1.8);
+ path(g,'M-2 -9 Q4 -1 -2 9 M6 -8 Q10 0 6 7','none',ivory,3);dot(g,-9,-2,2.8,ink)
+}
+function waves(y,c){
+ path(svg,'M-2 '+y+' q16 -9 32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 t32 0 V260 H-2 Z',c,c,1);
+ for(let i=0;i<18;i++){let x=(i*91+7)%356;let v=y+6+(i*17)%Math.max(8,245-y);path(svg,'M'+x+' '+v+' q5 2 15 0','none',i%2?ivory:deep,1.4)}
+}
+function cloud(x,y,s){path(group(svg,'translate('+x+' '+y+') scale('+s+')'),'M0 0 Q0 -15 16 -13 Q27 -40 44 -18 Q56 -18 59 -11 Q74 -13 75 0Z',milk,'none')}
+function render(){
+ const box=el('art');box.replaceChildren();svg=add(box,'svg',{viewBox:'0 0 360 250',width:1080,height:750,'stroke-linecap':'round','stroke-linejoin':'round',role:'img','aria-label':'黑猫弧线练习'});
+ const bare=mode==='bare',rain=mode==='rain',boat=mode==='boat',sub=mode==='sub';
+ let base=bare?'translate(180 164)':rain?'translate(177 125)':boat?'translate(132 127) rotate(180)':'translate(151 164)';
+ const fill=bare?milk:rain?'#c7e3de':boat?'#f7dfac':'#88d5cd';
+ rect(svg,0,0,360,250,fill);
+ if(bare){for(let x=10;x<360;x+=16)for(let y=10;y<250;y+=16)dot(svg,x,y,.8,'#e5deca')}
+ if(rain){
+  cloud(-10,41,1.3);cloud(255,34,1.1);
+  for(let j=0;j<72;j++){let x=(j*109)%377,y=(j*37)%202;if(y<112||x<85||x>277)path(svg,'M'+x+' '+y+' l-4 9','none',j%2?milk:'#669ba4',1.7)}
+  path(svg,'M0 210 Q68 195 189 207 T365 205 V252 H0Z',aqua,'none');
+  for(let x of [42,104,282,338])path(svg,'M'+(x-14)+' 218 q14 6 30 0 M'+(x-4)+' 222h14','none',milk,2);
+  add(svg,'ellipse',{cx:181,cy:224,rx:68,ry:5,fill:sea});
+  path(svg,'M177 '+(118-h)+' V201 q1 18 13 13 q6 -2 4 -9','none',ink,4);
+  cat(svg,150,223);path(svg,'M158 209L177 198','none',ink,7);dot(svg,176,198,3,ivory)
+ }
+ if(boat){
+  cloud(6,47,.91);cloud(130,59,.82);dot(svg,271,47,27,'#f6b444');
+  for(let [x,w,y] of [[0,61,131],[65,37,160],[204,50,138],[296,55,105]]){
+   rect(svg,x,y,w,110,'#ce9472');path(svg,'M'+x+' '+y+'l'+w/2+' -25 l'+w/2+' 25Z','#9a6a57','none');
+   for(let k=0;k<3;k++)rect(svg,x+3+k*10,y+7,6,12,ivory)}
+  waves(162,'#82ccc2');rect(svg,260,122,102,72,ivory);rect(svg,302,133,23,32,deep);
+  path(svg,'M243 127 L293 91 L339 94 L371 127 Z',red,ink,2);
+  for(let i=0;i<5;i++)path(svg,'M'+(294+9*i)+' 96l'+(-37+i*12)+' 29','none','#fa9371',2);
+  cat(svg,314,94,.61,'#da8745',true);
+  path(svg,'M291 47l-4 -7 M302 43v-8 M312 46l5 -6','none',ink,2);
+  path(svg,'M78 126V90 Q79 75 90 78 T95 92','none',ink,4);
+  cat(svg,143,130);
+  path(svg,'M35 45q6 -2 9 3q4 -7 10 -5 M65 26q5 -1 7 4q2 -4 7 -4','none',ink,1.8)
+ }
+ if(sub){
+  for(let i=0;i<17;i++){let x=(i*47+8)%351,y=(i*71+15)%235;dot(svg,x,y,2+i%5,'none',i%2?'#59a9b2':milk,1)}
+  path(svg,'M0 216 Q50 195 117 222 T360 207V250H0Z','#59a7a9','none');
+  for(let x of [0,23,322,341,354]){path(svg,'M'+x+' 259q-4 -49 8 -91q24 31 -8 91Z',deep,'none');path(svg,'M'+x+' 245q-28 -25 -17 -60q16 9 17 60Z',sea,'none')}
+  path(svg,'M80 173V90Q80 79 65 79H54','none',ink,10);path(svg,'M80 173V90Q80 79 65 79H54','none',yellow,6);
+  fish(279,96,1.35,red);fish(225,37,.65,yellow);fish(330,55,.55,ivory);
+  for(let j=0;j<3;j++)dot(svg,249-j*7,87-j*10,2+j,'none',milk,1.7)
+ }
+ const g=group(svg,base);g.setAttribute('id','contour');
+ const col=rain?[red,yellow,'#dd503e'][pattern]:boat?'#ed5936':sub?'#dff2db':'none';
+ if(!bare)path(g,arc()+' Z',col,'none');
+ if(rain||boat){
+  for(const u of [-.49,.49])path(g,'M0 '+(-h)+' Q'+(u*97)+' '+(-h+16)+' '+(u*112)+' 0','none',ink,1.55);
+  path(g,'M-100 0 H100','none',ink,2);
+  if(boat)path(g,'M-82 -7 H82','none',ivory,4);
+  if(pattern===2&&rain)for(const x of [-60,-30,0,30,60])dot(g,x,-h*.36,4,ivory);
+  if(rain)for(const x of [-98,-55,0,55,98])dot(g,x,1,2.6,ink)
+ }
+ if(sub){
+  cat(svg,151,164);
+  path(g,'M-72 '+(-h*.35)+' Q-60 '+(-h*.69)+' -33 '+(-h*.74),'none',milk,5);
+  path(svg,'M37 164 H265 Q260 220 151 223 Q45 225 37 164Z',yellow,ink,3);
+  path(svg,'M49 174 H253','none',red,4);
+  for(let x of [107,151,195]){dot(svg,x,195,13,ivory,ink,2);dot(svg,x,195,8,deep);dot(svg,x-2,192,2,milk)}
+  path(svg,'M49 189H25 M25 171V207','none',ink,5);
+  path(svg,'M25 188Q3 168 25 165Q43 168 25 188Q48 205 25 210Q5 206 25 188Z',red,ink,2)
+ }
+ const outline=group(svg,base);
+ path(outline,arc(),'none',ink,3.5).setAttribute('id','original');
+ if(boat){
+  waves(Math.min(202,125+h*.73),sea);
+  path(svg,'M126 107L202 180','none',ink,6);
+  path(svg,'M128 108L203 181','none','#b87e55',3);
+  path(svg,'M194 168L208 169L226 190L215 201L193 181Z',yellow,ink,2);
+  dot(svg,145,125,4,ivory,ink);dot(svg,132,112,4,ivory,ink);
+  path(svg,'M203 198q18 6 31 0 M9 174l39 0 M23 181h25','none',milk,2.6)
+ }
+ if(overlay){
+  let o=group(svg,base);o.setAttribute('id','proof');
+  path(o,arc(),'none',milk,5);path(o,arc(),'none','#912052',3).setAttribute('stroke-dasharray','6 5');
+  for(let x of [-100,100])dot(o,x,0,4,'#912052',milk,1.5)
+ }
+ const fits=.96*h>=66;
+ if(sub&&!fits)for(let x of [131,171])dot(svg,x,98,7,'none','#a7262e',2.2);
+ for(let k of ['bare','rain','boat','sub','overlay','lock']){
+  let yes=k==='overlay'?overlay:k==='lock'?lock:mode===k;
+  el(k).classList.toggle('on',yes);el(k).setAttribute('aria-pressed',String(yes))
+ }
+ el('boat').disabled=lock;el('pattern').disabled=!rain;
+ el('lock').textContent=lock?'允许翻转':'不许翻转';el('overlay').textContent=overlay?'藏原线':'叠原线';
+ el('meter').textContent=h+' 格';el('badge').textContent=lock?'只能平移':boat?'原线转半圈':'原线朝上';
+ el('result').textContent=bare?'给这笔线找个新用处':rain?'猫在伞下躲雨':boat?'猫划着伞，去接屋顶上的小猫':fits?'猫在看鱼，鱼也在看猫':'耳尖穿出玻璃罩了';
+ el('result').className=sub&&!fits?'warn':'';
+ el('reason').textContent=sub&&!fits?'试试把弧线拉高，或给它换个用途。':overlay?'虚线是原线。两个圆点标记两端。':bare?'先想一个动作，再打开上面的草图。':rain?'换伞面，猫做的事会跟着变吗？':boat?'看桨尖和屋顶。它们把两只猫连了起来。':'同一笔弧线，成了潜艇的玻璃罩。';
+}
+for(let k of ['bare','rain','boat','sub'])el(k).onclick=()=>{if(k==='boat'&&lock)return;mode=k;render()};
+el('pattern').onclick=()=>{pattern=(pattern+1)%3;render()};
+el('overlay').onclick=()=>{overlay=!overlay;render()};
+el('lock').onclick=()=>{lock=!lock;if(lock&&mode==='boat')mode='bare';render()};
+el('height').oninput=()=>{h=Number(el('height').value);render()};
+function output(){let v=svg.cloneNode(true);v.querySelector('#proof')?.remove();return new XMLSerializer().serializeToString(v)}
+el('export').onclick=()=>{let a=document.createElement('a'),u=URL.createObjectURL(new Blob([output()],{type:'image/svg+xml'}));a.setAttribute('href',u);a.download='cat-'+mode+'.svg';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6000)};
+render();window.ready=true;
+</script></html>
