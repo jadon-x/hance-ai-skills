@@ -1,0 +1,96 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>照相馆 · 再改一次价</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f1;color:#242421;font:16px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:505px;padding:0 14px 25px}
+header,nav,.controls,.spread,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{height:42px;border-bottom:2px solid #282721}header b{font-size:18px}header span{font-size:13px;color:#5d594d}
+#rule{margin:8px 0;font-size:16px;line-height:1.45;font-weight:580}
+button,input{border:1px solid #bdbbb4;border-radius:6px;font:inherit;font-size:15px;line-height:1.4;padding:6px 4px;background:#fff;color:inherit}
+button{cursor:pointer;white-space:nowrap;min-height:35px;flex:1}button:focus-visible{outline:3px solid #6c4621}
+nav button{font-size:14px;padding:6px 2px}button.on{background:#292925;border-color:#292925;color:#fff}
+#ledger{background:white;border:1px solid #d9d6cc;margin:9px 0;padding:2px 13px 4px;border-radius:2px}
+.row{height:39px;border-bottom:1px solid #e6e3da}
+.row label{flex:1;font-size:17px}
+.row b{font-size:20px;font-weight:670}
+.row small{width:61px;color:#605c52;text-align:right;font-size:14px}
+.row.old{border-top:1px dashed #aaa;border-bottom:0}
+#printrow{border:0}
+.row.bad{color:#9a2d19;background:#fff2ea}.row.bad small{color:#9a2d19;font-weight:670}
+.controls{margin-top:6px}.controls button{font-size:14px}#start{flex:.62}
+#result{margin:10px 0 3px;font-size:19px;font-weight:700}#result.bad{color:#922c19}
+#why{font-size:15px;min-height:42px}
+details{border-top:1px solid #c6c3b9;padding:10px 0;margin-top:11px}
+summary{cursor:pointer;font-weight:600}
+p{margin:8px 0}.spread label{flex:1;font-size:14px}input{width:100%;margin:4px 0 9px}
+#err{color:#8e2812}pre{font:14px/1.55 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word}
+@media(max-width:355px){main{padding:0 8px 18px}nav button,.controls button{font-size:13px}.row label{font-size:15px}}
+</style>
+<main>
+<header><b>青禾照相馆　/　调价单</b><span>本地演练 · 模拟数据</span></header>
+<div id="rule"></div>
+<nav><button id="all">全部替换</button><button id="only">只改首页</button><button id="each">逐处改</button><button id="share">共用价格</button></nav>
+<div id="ledger">
+<div class="row"><label>首页 · 证件照</label><b id="front"></b><small></small></div>
+<div class="row"><label>预约 · 证件照</label><b id="book"></b><small></small></div>
+<div class="row"><label>确认 · 证件照</label><b id="confirm"></b><small></small></div>
+<div class="row" id="printrow"><label>冲印套餐</label><b id="print"></b><small></small></div>
+<div class="row old" id="older"><label>老订单 · 实付</label><b id="paid"></b><small></small></div>
+</div>
+<div class="controls"><button id="start">原价</button><button id="first"></button><button id="next"></button></div>
+<div id="result" aria-live="polite"></div><div id="why"></div>
+<details id="personal"><summary>换一份调价单</summary>
+<p>按原价、第一次、第二次依次演练。旧单填 0 代表没花钱，留空代表实付未知。</p>
+<div class="spread"><label>原价<input id="before" value="99"></label><label>第一次<input id="one" value="129"></label><label>第二次<input id="two" value="149"></label></div>
+<div class="spread"><label>冲印固定价<input id="extra" value="99"></label><label>旧单实付<input id="saved" value="99"></label></div>
+<div class="spread"><button id="apply">试跑</button><button id="reset">恢复样例</button></div><p id="err" role="status"></p></details>
+<details><summary>看实际取价过程和核对单</summary><pre id="log"></pre><button id="file">下载这份核对单</button></details>
+<details><summary>怎么看结果</summary><p>上面四行对应正在售卖的商品。老订单读取已存的实付金额，独立留在第五行。“全部替换”只在四个当前标价位置找上一次的数字。两次操作按顺序重跑，直接点第二次也会先算第一次。</p><p>“逐处改”按业务找到三个页面，分别修改。“共用价格”在第一次改价前已把三处报价接到一个价格来源。计数只含当次实际改变的价格位置，首次整理成本要另算。设置两个新价格相同，本次就没有数字要改。</p><p>本页面用脚本演示本期写过的几种做法。无网络，不调用模型，也不会修改你的项目。实际项目请在本地测试副本交给能运行代码的 AI 处理。页面只收 0 到 9999 的整数。</p></details>
+</main>
+<script>
+const el=k=>document.getElementById(k),fields=['before','one','two','extra','saved'],defaults=[99,129,149,99,99],methods=['all','only','each','share'],order=['start','first','next'],keys=['front','book','confirm','print','paid'];
+let cfg=defaults.slice(),step=0,method='all';
+function calc(){
+ const storage=method==='share'?[cfg[0],cfg[3]]:[cfg[0],cfg[0],cfg[0],cfg[3]];
+ const trace=[];let edits=0;
+ for(let n=1;n<=step;n++){
+   edits=0;
+   const targets=method==='all'?storage.map((v,i)=>v===cfg[n-1]?i:-1).filter(i=>i>=0):method==='each'?[0,1,2]:[0];
+   for(const i of targets){if(storage[i]!==cfg[n])edits++;storage[i]=cfg[n]}
+   trace.push('第 '+n+' 次调价，改 '+edits+' 处，现值 '+storage.join('、'));
+ }
+ const paid=cfg[4]===null?'待核对':cfg[4];
+ const views=method==='share'?[storage[0],storage[0],storage[0]]:storage.slice(0,3);
+ const shows=views.concat(storage.at(-1),paid),want=[cfg[step],cfg[step],cfg[step],cfg[3],paid];
+ return {shows,want,edits,trace,ok:shows.every((v,i)=>v===want[i])}
+}
+function draw(){
+ const r=calc(),stage=['原价','首改','再改'][step];
+ el('rule').textContent='只调证件照，冲印不动。老单按实付。';
+ methods.forEach(k=>{el(k).classList.toggle('on',method===k);el(k).setAttribute('aria-pressed',String(method===k))});
+ el('first').textContent='先调到 '+cfg[1];el('next').textContent='再调到 '+cfg[2];
+ order.forEach((k,i)=>{el(k).classList.toggle('on',step===i);el(k).setAttribute('aria-pressed',String(step===i))});
+ const printed=[];
+ keys.forEach((k,i)=>{
+  const cell=el(k),row=cell.parentElement,ok=r.shows[i]===r.want[i];
+  cell.textContent=typeof r.shows[i]==='number'?r.shows[i]+' 元':r.shows[i];row.classList.toggle('bad',!ok);
+  row.querySelector('small').textContent=!ok?'应为 '+r.want[i]:i===4?'原记录':i===3?'单独定价':(method==='share'?'同一处':'各自存');
+  printed.push(row.querySelector('label').textContent+'  '+cell.textContent+'  '+row.querySelector('small').textContent)
+ });
+ let note=step===0?(method==='share'?'三页已改成读同一份价目表，报价没变。':'先选做法，再点下面的第一次调价。'):!r.ok?(method==='all'?'冲印也被改了。它和证件照碰巧同价。':'客人点到下一页，看到的还是原价。'):method==='share'?'三页共用证件照价格。冲印和旧单各自核对。':'再调价时，继续按店主的要求逐项核对。';
+ if(!r.edits&&step)note=r.ok?'这次新旧数值相同，不需要改价格。':note;
+ el('result').textContent=stage+'　'+(step?'改 '+r.edits+' 处　':'')+(r.ok?'与调价单一致':'与调价单不符');
+ el('result').classList.toggle('bad',!r.ok);el('why').textContent=note;
+ el('log').textContent=[el('rule').textContent,'证件照　'+cfg.slice(0,3).join(' → '),'做法　'+el(method).textContent,...r.trace,...printed,el('result').textContent,note].join('\n')
+}
+methods.forEach(k=>el(k).onclick=()=>{method=k;draw()});order.forEach((k,i)=>el(k).onclick=()=>{step=i;draw()});
+function apply(){
+ const vals=fields.map(k=>el(k).value.trim());
+ if(!vals.every((v,i)=>/^[0-9]{1,4}$/.test(v)||i===4&&!v)){el('err').textContent='只收 0 至 9999 的整数，未替换原单。';return}
+ cfg=vals.map(v=>v===''?null:Number(v));step=0;el('err').textContent='已替换。回页首选择做法和调价次数。';draw();
+}
+el('apply').onclick=apply;el('reset').onclick=()=>{fields.forEach((k,i)=>el(k).value=defaults[i]);method='all';apply()};
+el('file').onclick=()=>{let a=document.createElement('a'),url=URL.createObjectURL(new Blob([el('log').textContent],{type:'text/plain;charset=utf-8'}));a.setAttribute('href',url);a.download='核对单.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),6000)};
+draw();window.ready=true;
+</script></html>
