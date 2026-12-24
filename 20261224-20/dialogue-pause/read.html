@@ -1,0 +1,106 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>给对白留一点时间</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#242420;background:#f5f4ef;font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+button,input,textarea,select,summary{color:inherit;font:inherit}button,summary,select{cursor:pointer}button{border:0;background:transparent;padding:0}button:hover,summary:hover{color:#823630}button:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid #8d362b;outline-offset:2px}
+main{width:min(100%,560px);margin:0 auto;padding:10px 16px 32px;background:#fffefa}
+header,nav,.actions,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}header{padding:3px 0 10px;border-bottom:1px solid #d2d0c6;font-size:14px}
+header b{font:600 19px Georgia,"Songti SC",serif;letter-spacing:1px}select{max-width:44%;border:0;background:#f5f2ea;border-radius:3px;padding:5px 6px}
+#setting{color:#554f48;font-size:16px;margin:12px 0 8px}nav{border-bottom:1px solid #d2cfc4;justify-content:flex-start;gap:16px}
+nav button{font-size:16px;padding:6px 0;border-bottom:3px solid transparent;color:#605e56}nav button[aria-pressed=true]{color:#922f29;font-weight:650;border-bottom-color:#922f29}
+section{padding:8px 0}p{margin:0}#scene{font-size:21px;line-height:1.5;font-family:"Songti SC","Noto Serif CJK SC",serif}
+.line{display:flex;align-items:baseline;padding:3px 0;gap:8px}.line span{width:40px;flex:none;font:14px/1.5 -apple-system,sans-serif;color:#746859;overflow-wrap:anywhere}.line strong{font-weight:560;overflow-wrap:anywhere}
+.add{color:#652f24;font-size:19px;line-height:1.55;margin:4px 0 5px 46px;border-left:2px solid #bc8064;padding-left:11px;overflow-wrap:anywhere}.add:empty{display:none}
+mark{color:inherit;background:#f7e1af}.actions{justify-content:space-between;padding:10px 0;border-top:1px solid #e2ded5}
+.actions button{background:#33342e;border-radius:5px;padding:9px 12px;color:#fff;font-size:16px}
+.actions #change{color:#762c23;background:#fbefe7}.actions #reset{background:#ede9df;color:#29221b}
+#thought{padding:10px 0 6px;color:#484139;border-top:1px solid #e4dfd8;font-size:16px}
+#thought strong{color:#8e3524}#note{margin-top:9px;font-size:15px;overflow-wrap:anywhere}
+details{border-top:1px solid #ddd6c8;margin-top:10px;padding:9px 0;color:#554e43}details p{font-size:15px;margin-top:9px}
+summary{font-weight:600}textarea{display:block;width:100%;font-size:16px;padding:8px;margin:4px 0 10px;background:white;border:1px solid #cfc9b9;border-radius:2px;resize:vertical}
+label{display:block;margin-top:13px}#apply,#example,#selectText{font-size:16px;padding:6px 10px;border:1px solid #847569;border-radius:4px}#apply{background:#363832;color:white}
+#error{color:#93271d;font-weight:600}#out{min-height:220px}
+#under{background:#f9f1df;color:#702e25;font-weight:580;margin:8px 0 0;padding:7px 11px;font-size:16px}
+[hidden]{display:none!important}
+@media(max-width:355px){main{padding:8px 11px 20px}header b{font-size:17px}nav{gap:11px}nav button,.actions button{font-size:15px}#scene{font-size:20px}.add{font-size:18px;margin-left:37px}.line span{width:31px}}
+</style>
+<main><header><b>给对白留一点时间</b><select aria-label="换一组对白" id="pick"><option>电梯口</option><option>按键灯坏了</option><option>馄饨店</option><option disabled>我的对白</option></select></header>
+<p id="setting"></p>
+<nav aria-label="试读方式"><button id="raw">只读对白</button><button id="both">加上动作</button><button id="cut">抽掉一句</button><button id="alt">换个条件</button></nav>
+<p id="under" hidden></p>
+<section id="scene" aria-live="polite"></section>
+<div class="actions"><button id="next">看动作</button><button id="change">换条件</button><button id="reset">读原稿</button></div>
+<div id="thought"></div>
+<details id="copyBox"><summary id="copyTitle">取走这一版</summary><textarea id="out" readonly aria-label="当前段落"></textarea><button id="selectText">选中全文</button></details>
+<details id="editor"><summary id="editTitle">试自己的对白</summary>
+<p>先把四行原话、场景和 SKILL.md 给 AI，让它按要求返回 JSON。每行都要有说话人和全角冒号。这个页面只在本机对照，不生成内容。请自己检查动作是否说得通。</p>
+<label>你原来的四句台词<textarea id="src" rows="5" maxlength="560" placeholder="她：都带齐了？"></textarea></label>
+<label>AI 给的 JSON<textarea id="input" rows="7" maxlength="6000" placeholder="只粘贴一对花括号和里面的内容"></textarea></label>
+<div class="row"><button id="example">填入示例</button><button id="apply">核对并试读</button></div><p id="error" role="status"></p>
+<p>原话每句最多 100 字，动作每段最多 120 字。导入新稿会替换上次的自填内容，关闭网页不会保存。要留稿请先复制。</p></details>
+<p id="note"></p></main><script>
+const el=k=>document.getElementById(k);
+const built=[{"场景":"搬家那天，电梯口。他双手抱着一箱书，楼道装着声控灯。","台词":["她：都带齐了？","他：齐了。","他：帮我按一下。","她：嗯。"],"承接":"那箱书往下滑。他拿膝盖往上顶了顶。","停顿":"她伸出手。楼道暗了。她跺了一下脚。灯又亮了，她的指尖还停在下行键前。","抽掉":"她跺了一下脚。","变化":"楼道灯改成常亮。","替换":"她伸出手。他又拿膝盖往上顶了一下纸箱。下行键还没亮。","判断":"第二次顶箱子时，她还没答。能看出她迟了一会儿，不能替她认定原因。"},{"场景":"他双手抱着一箱书。楼道常亮，下行键的指示灯坏了。","台词":["她：都带齐了？","他：齐了。","他：帮我按一下。","她：嗯。"],"承接":"那箱书往下滑。他拿膝盖往上顶了顶。","停顿":"她伸出手。他又拿膝盖往上顶了一下纸箱。下行键还没亮。","抽掉":"下行键还没亮。","变化":"只写能看见的手指和按键。","替换":"她伸出手。他又拿膝盖往上顶了一下纸箱。她的指尖离下行键还有半寸。","判断":"第二次顶箱子时，她的手指还没碰到按键。停顿看得见，原因留给读者。"},{"场景":"女儿将去外地上学。母女俩在小吃店，桌上有热豆浆和馄饨。","台词":["母亲：还要吗？","女儿：不要了。","女儿：我去结账？","母亲：好。"],"承接":"女儿把空碗往里推了推，站了起来。","停顿":"母亲端起豆浆。吹了两口。一口没喝，又放下了。","抽掉":"吹了两口。","变化":"那天店里没上豆浆。","替换":"母亲拿起那双筷子，把两头磕齐了。换一头，又磕了一遍。","判断":"空碗接住了上一句。换掉豆浆后，两次磕筷子让女儿多站了一会儿。"}],titles=['只读对白','加上动作','抽掉一句','换个条件'],views=['raw','both','cut','alt'];
+let current=0,mode=0,user=null;
+const part=(k,v,c='',p=el('scene'))=>{const t=document.createElement(k);t.className=c;t.textContent=v;p.append(t);return t};
+const data=()=>current===3?user:built[current];
+function check(a,original){
+ if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).sort().join('|')!==Object.keys(built[0]).sort().join('|'))throw Error('字段不齐或多了内容。点“填入示例”查看格式。');
+ if(!Array.isArray(a.台词)||a.台词.length!==4||original.length!==4)throw Error('请保留四句原话，每句一行。');
+ const plain=(s,n)=>typeof s==='string'&&s.length>0&&s.trim()===s&&Array.from(s).length<=n&&!/[\x00-\x1f\x7f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(s);
+ a.台词.forEach((s,i)=>{
+ if(!plain(s,100)||!/^([^：\s]{1,6})：\S/.test(s))throw Error('第 '+(i+1)+' 句请写成“人名：原话”，人名不超过六字。');
+ if(s!==original[i])throw Error('第 '+(i+1)+' 句与原稿不一致。检查说话人、原话和标点。')
+ });
+ for(const k of Object.keys(a)){
+ if(k!=='台词'&&!plain(a[k],120))throw Error(k+' 要填一段不超过 120 字的文字。')
+ }
+ const start=a.停顿.indexOf(a.抽掉),end=start+a.抽掉.length;
+ if(start<0||start!==a.停顿.lastIndexOf(a.抽掉)||!/[。！？]$/.test(a.抽掉)||start>0&&!/[。！？]/.test(a.停顿[start-1])||a.停顿===a.抽掉)throw Error('抽掉的句子要在停顿里完整出现一次，删完还要有内容。');
+ if(a.替换===a.停顿)throw Error('换过条件，请再写一段不同的动作。')
+}
+function view(m=mode){
+ mode=m;const a=data(),scene=el('scene');scene.replaceChildren();el('pick').selectedIndex=current;
+ el('setting').textContent=a.场景;el('under').hidden=mode!==3;el('under').textContent=mode===3?a.变化:'';
+ views.forEach((id,i)=>el(id).setAttribute('aria-pressed',String(mode===i)));
+ let out=[];
+ for(const [i,s] of a.台词.entries()){
+  if(mode>0&&i===2){part('p',a.承接,'add');out.push(a.承接)}
+  if(mode>0&&i===3){
+   const box=part('p','','add');
+   const chosen=mode===3?a.替换:mode===2?a.停顿.replace(a.抽掉,''):a.停顿;
+   if(mode===1){
+    const [x,y]=chosen.split(a.抽掉);box.append(x);part('mark',a.抽掉,'',box);box.append(y)
+   }else box.textContent=chosen;
+   out.push(chosen)
+  }
+  const n=s.indexOf('：'),line=part('p','','line');part('span',s.slice(0,n),'',line);part('strong','“'+s.slice(n+1)+'”','',line);out.push(s)
+ }
+ el('out').value=out.join('\n');
+ el('next').textContent=['看动作','抽掉这句','把它放回去','看原来的动作'][mode];
+ el('change').textContent=mode===3?'再读一遍':'换条件';
+ el('change').hidden=mode===3;
+ el('reset').hidden=!mode;
+ const h=el('thought');h.replaceChildren();
+ const questions=current===0?['她这声“嗯”，答得快还是慢？','删掉跺脚这句，试试还能不能接上。','楼道暗了，又是怎么亮的？','留意“又”字。箱子已经顶过一次。']:current===1?['只看台词，知道她按了吗？','指示灯坏了，没亮能说明什么？','去掉没亮那句，还看得出她按没按吗？','这次看她的手指，别看灯。']:['哪两句之间，你想让人多停一下？','读完高亮这句，再抽掉它试试。','少了什么？没有损失就删掉。','换了条件，动作还说得通吗？'];
+ part('strong',questions[mode],'',h);
+ if(mode===3)part('p',a.判断,'',h);
+ el('note').textContent=(current===3?'自填稿，原话逐行核过。':'原创练习，人物与场景均为虚构。')+' 改动的部分用棕色标出。'
+}
+function pick(n){current=n;view(0)}
+for(const [i,id] of views.entries())el(id).onclick=()=>view(i);
+el('pick').onchange=()=>pick(el('pick').selectedIndex);
+el('next').onclick=()=>view([1,2,1,1][mode]);
+el('change').onclick=()=>view(3);el('reset').onclick=()=>view(0);
+el('example').onclick=()=>{el('src').value=built[2].台词.join('\n');el('input').value=JSON.stringify(built[2],null,2);el('error').textContent=''};
+el('apply').onclick=()=>{
+ try{
+ const a=JSON.parse(el('input').value),lines=el('src').value.trim().split(/\r?\n/);
+ check(a,lines);user=a;el('pick').options[3].disabled=false;pick(3);el('editor').open=false;el('error').textContent='';window.scrollTo(0,0)
+ }catch(e){el('error').textContent=e instanceof SyntaxError?'JSON 没读懂，请只复制花括号和其中内容。':e.message}
+};
+el('selectText').onclick=()=>{el('out').focus();el('out').select()};
+for(const a of built)check(a,a.台词);
+pick(0);window.ready=true;
+</script></html>
