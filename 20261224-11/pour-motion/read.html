@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>第一滴落下之前 · 动画对照台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf9f6;color:#242522;font:16px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{margin:auto;max-width:640px;padding:18px 16px}header,.pair,.ctrl,.opt,.names{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding-bottom:11px;border-bottom:1px solid #cfcec7;color:#785040;font-size:14px;font-weight:600}
+h1{margin:15px 0 10px;font-size:clamp(23px,5vw,30px);line-height:1.23;letter-spacing:-.5px}
+.pair,.names{gap:6px}.names{margin:8px 0 7px;font-size:17px;font-weight:650;text-align:center}.names span,canvas{width:calc(50% - 3px)}canvas{display:block;border-radius:6px}
+#note{font-weight:600;padding:10px 0 6px;min-height:43px;font-size:17px}button,select{font:inherit;cursor:pointer;color:inherit;background:#fff;border:1px solid #bcbcb3;border-radius:7px;padding:9px 8px;touch-action:manipulation}
+button:hover,button[aria-pressed=true]{background:#f8e7df;border-color:#963919;color:#8e3215}
+button:focus-visible{outline:3px solid #825339}#play{background:#272c2b;color:white;border:0;min-width:65px}
+input{min-width:35px;width:100%;accent-color:#a33e20;height:36px;cursor:pointer;margin:0}.ctrl{margin:4px 0 12px}.ctrl b{font-variant-numeric:tabular-nums;white-space:nowrap;min-width:60px;font-size:17px}.opt{gap:6px;flex-wrap:wrap}.opt button{flex:auto}section{margin-top:20px;border-top:1px solid #d0ccc3;padding-top:12px}
+p{margin:8px 0}#limit{font-size:16px}#how{color:#615e54;font-size:14px;line-height:1.62}#fix{margin-top:8px}.opt[hidden]{display:none}#dur{font-weight:500}select{font-size:15px;padding:5px 6px}
+@media(max-width:420px){main{padding:12px}.names,#note,.opt button,#limit{font-size:15px}.opt button{padding:9px 6px}.ctrl{gap:6px}#note{min-height:36px}}
+</style>
+<main id="demo">
+<header><span>动作对照台　/　<span id="dur"></span></span><select id="drink" aria-label="换饮品"><option>咖啡</option><option>橙汁</option></select></header>
+<h1>第一滴落下前，杯底该有颜色吗？</h1>
+<div class="names"><span>首尾两张图叠化</span><span>画出中间动作</span></div>
+<div class="pair"><canvas id="a" width="720" height="765" aria-label="空杯到满杯的叠化"></canvas><canvas id="b" width="720" height="765" aria-label="流体落到底才开始蓄积"></canvas></div>
+<div id="note"></div>
+<div class="ctrl"><button id="play">播放</button><input id="time" aria-label="进度（秒）" type="range" min="0" max="3" step="0.01"><b id="stamp"></b></div>
+<div class="opt"><button id="back">重播</button><button id="near">快落底</button><button id="touch">刚碰底</button><button id="mid">装到一半</button></div>
+<section id="timing">
+<div class="opt"><button id="late">晚开半秒</button><button id="reset">恢复原速和时间</button></div>
+<p id="limit" aria-live="polite"></p>
+<div id="fix" class="opt" hidden><button id="longer">延长片长</button><button id="faster">加快注入</button></div>
+<p id="how">拖动进度条看杯底。左边用两幅画面叠化作参照，右边由时间控制。换饮品会重置时间。画面是侧视动画，液面高度不代表实际容量。此页可断网播放，不调用 AI。</p>
+</section></main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),clip=x=>Math.max(0,Math.min(1,x));
+let mode='base',juice=false,pos=0,anim=0;
+function plan(){
+ const total=juice?4:3, start=(juice?.3:.5)+(mode==='base'?0:.5), fall=juice?.3:.4, normal=juice?2.7:1.5, stop=juice?.6:.5;
+ const hit=start+fall, span=mode==='fast'?total-stop-hit:normal, end=hit+span;
+ const length=mode==='long'?Math.round(100*(end+stop))/100:total;
+ return {start,hit,span,end,stop,length,hold:length-end,short:Math.max(0,stop+end-length),goal:juice?.6:.8}
+}
+function frame(t){
+ const q=plan(),fill=clip((t-q.hit)/q.span),dissolve=clip((t-q.start)/(q.end-q.start)),level=fill*q.goal;
+ const startY=81,bottom=212,surface=bottom-80*level,front=Math.min(surface,startY+131*clip((t-q.start)/(q.hit-q.start))**2);
+ const flight=(q.hit-q.start)*Math.sqrt((131-q.goal*80)/131);
+ const rear=startY+(131-q.goal*80)*clip((t-(q.end-flight))/flight)**2;
+ return {fill,level,dissolve,surface,front,rear,running:t>=q.start&&t<q.end}
+}
+function paint(c,t,live){
+ const a=c.getContext('2d'),f=frame(t),m=plan(),coffee=juice?['#bb4812','#ff9a24','#ffdf77','#fff1b0']:['#2b130d','#683018','#bb632c','#ffce87'];
+ a.setTransform(3,0,0,3,0,0);
+ function grad(x,y,u,v,...stops){let g=a.createLinearGradient(x,y,u,v);stops.forEach((s,i)=>g.addColorStop(i/(stops.length-1),s));return g}
+ function box(x,y,w,h,r,color){a.fillStyle=color;a.beginPath();a.roundRect(x,y,w,h,r);a.fill()}
+ function oval(x,y,w,h,color){a.fillStyle=color;a.beginPath();a.ellipse(x,y,w,h,0,0,Math.PI*2);a.fill()}
+ function line(path,w,color){a.lineCap="round";a.lineWidth=w;a.strokeStyle=color;a.stroke(new Path2D(path))}
+ const metal=grad(60,0,175,0,'#24211f','#b7b9ae','#fffffa','#8d9089','#242524','#eae6dc','#6c6962','#181917');
+ box(0,0,240,255,0,grad(0,39,209,220,'#d1cabc','#f6ebd7','#fffaf1','#c9bea9'));
+ for(let i=0;i<8;i++){a.save();a.translate(i*49,0);a.transform(1,0,-.62,1,0,0);box(0,0,15,255,0,'#fffaf452');a.restore()}
+ box(0,219,240,36,0,grad(0,219,0,258,'#cab79f','#f6ead9','#d1c2b0'));
+ oval(120,233,109,8,'#46301f36');box(15,223,210,13,6,'#423c37');box(12,220,216,11,4,grad(0,220,0,231,'#fff9ea','#acaa9d','#3f413f'));
+ box(22,220,196,4,2,metal);
+ for(let i=0;i<23;i++)box(30+i*8,220,4,2,1,'#282724');
+ box(11,-38,218,89,17,grad(0,-6,0,57,'#922919','#cc4d33','#9f311f','#571e17'));
+ box(15,-11,5,44,3,'#ffe8bf46');box(23,42,193,6,3,'#391f1a76');
+ box(59,46,122,12,4,'#272523');box(69,53,100,14,3,metal);
+ box(78,66,84,4,2,'#2a2522');box(104,69,32,9,2,metal);box(112,76,16,6,2,'#433125');
+ oval(120,81,7.6,2,'#231e1b');
+ for(let x of [43,197]){oval(x,20,10,10,'#63271b');oval(x,19,9,9,metal);oval(x,19,6,6,'#24251f');oval(x,18.5,3,3,x===43?'#ffcd7f':'#dc6851')}
+ a.font='600 13px Georgia';a.fillStyle='#fff3d5';a.textAlign='center';a.fillText(juice?'S U N   /   0 2':'C A S A   /   0 1',120,25);
+ oval(120,220,66,5,'#2f201b67');
+ const glass=grad(60,0,180,0,'#64706a9c','#ffffff97','#ecf3e224','#fff8e858','#a1b4ac5c','#ffffffcc','#484d4690');
+ const handle='M174 149 C220 131 222 192 172 199';
+ line(handle,13,'#50595387');line(handle,10,'#f7f4e5cd');line(handle,4,'#c6c1b187');line(handle,1.5,'white');
+ box(60,126,120,95,12,glass);box(65,130,110,85,8,'#fffef733');
+ const fill=live?f.level:m.goal,y=212-80*fill;
+ if(fill>0){
+  a.save();a.beginPath();a.roundRect(65,129,110,83,7);a.clip();
+  if(!live)a.globalAlpha=f.dissolve;
+  let wave=live&&f.running?Math.min(1,fill*12,(1-f.fill)*9)*1.6:0;
+  box(65,y,110,213-y,0,grad(69,y,77,213,coffee[2],coffee[1],coffee[1],coffee[0]));
+  const skin=Math.min(7,fill*80);
+  box(65,y,110,skin,0,grad(65,y,73,y+skin,coffee[3],coffee[2]));
+  for(let i=0;i<35;i++){const x=66+i*3.18;oval(x,y+skin*.4+wave*Math.sin(i*.7+t*21),2.4,1.25,coffee[i%4===1?2:3])}
+  box(65,y,110,213-y,0,grad(65,0,175,0,'#180f0e56','#ffe6b715','#fff0b800','#0f09032f'));
+  a.restore()
+ }
+ if(live&&f.running&&f.front>f.rear){
+  const top=f.rear,end=f.front,width=4+Math.min(1,(end-top)*.045);
+  const stream=grad(120-width,0,120+width,0,coffee[0],coffee[1],coffee[2],coffee[1],coffee[0]);
+  box(120-width,top,width*2,end-top,4,stream);
+  if(f.fill===0)oval(120,end-2.5,4.6,3.1,coffee[1]);
+  if(f.fill>0){
+   const amp=Math.min(1,f.fill*10,(1-f.fill)*12);
+   oval(120,end+1,12*amp,3*amp,coffee[1]);
+   for(let i=0;i<6;i++){const r=(t*3.1+i*.413)%1;oval(120+(i%2?1:-1)*(5+14*r),end-amp*31*r*(1-r),1.34*amp,1.8*amp,coffee[2])}
+  }
+ }
+ box(60,125,120,6,3,glass);box(61,125,118,1.6,1,'#ffffffea');
+ box(67,134,4,68,2,'#fff9ee8c');box(73,135,9,63,2,'#ffffff24');box(166,133,5,72,2,'#fff9ee70');
+ for(let i=0;i<4;i++){box(146,147+i*16,i===0?16:9,1.4,1,'#5446379c');box(146,148+i*16,i===0?16:9,1,1,'#fdf4e3ba')}
+ box(68,215,101,2,1,'#ffffffc2');
+}
+function draw(t){
+ const q=plan();pos=Math.min(q.length,Math.max(0,t));
+ paint(el('a'),pos,false);paint(el('b'),pos,true);
+ el('time').max=q.length;el('time').value=pos;el('stamp').textContent=pos.toFixed(2)+' 秒';
+ el('note').textContent=pos<q.start?'两只空杯，机位相同。':pos<q.hit-.000001?'看右侧杯底。第一滴还在半空。':pos<=q.hit+.005?'刚碰到杯底，接下来液面才会上升。':pos<q.end-.000001?'看右边的液面。左边只在变深。':'两杯已到同一刻度，观察结尾。';
+ el('dur').textContent=+q.length.toFixed(2)+' 秒';
+ el('limit').textContent='最后能停 '+q.hold.toFixed(1)+' 秒。'+(q.short>.001?'比要求少 '+q.short.toFixed(1)+' 秒。请选择怎么改。':mode==='fast'?'总时长不变，注入改为 '+q.span.toFixed(1)+' 秒。':mode==='long'?'注入速度不变，总时长改为 '+q.length.toFixed(1)+' 秒。':'保留原动作速度。');
+ el('fix').hidden=mode==='base';['late','longer','faster'].forEach((id,i)=>el(id).setAttribute('aria-pressed',String(mode===['late','long','fast'][i])));
+ return frame(pos)
+}
+function pause(){cancelAnimationFrame(anim);anim=0;el('play').textContent='播放'}
+function seek(t){pause();draw(t)}
+function play(){if(anim)return pause();if(pos>=plan().length)pos=0;const start=performance.now()-1000*pos;
+function step(n){draw((n-start)/1000);if(pos>=plan().length)pause();else anim=requestAnimationFrame(step)}
+el('play').textContent='暂停';anim=requestAnimationFrame(step)}
+el('time').oninput=e=>seek(+e.target.value);el('play').onclick=play;
+el('back').onclick=()=>{seek(0);play()};
+el('near').onclick=()=>seek(plan().hit-.15);el('touch').onclick=()=>seek(plan().hit);el('mid').onclick=()=>seek(plan().hit+plan().span/2);
+for(let [key,value] of Object.entries({late:'late',reset:'base',longer:'long',faster:'fast'}))el(key).onclick=()=>{mode=value;seek(plan().end)};
+el('drink').onchange=()=>{juice=el('drink').selectedIndex===1;mode='base';seek(plan().hit-.15)};
+draw(.75);window.ready=true;
+</script></html>
