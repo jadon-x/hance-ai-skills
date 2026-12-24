@@ -1,0 +1,131 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>最后一件 · 取货单核对</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+:root{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#242522;line-height:1.42;background:#f6f5f1;font-size:16px;font-variant-numeric:tabular-nums}
+body{margin:0}main{margin:auto;max-width:580px;padding:0 16px 28px}
+header,nav,.row,.controls,.tabs{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{height:46px;border-bottom:2px solid #262522;font-size:14px}
+header b{font-size:16px}small,summary{font-size:14px;color:#605d57}nav{margin:7px 0 12px;border-bottom:1px solid #cecac2;justify-content:flex-start;gap:20px}
+button,select{cursor:pointer;font:inherit;color:inherit;background:white;border:1px solid #bfbdb6;border-radius:5px;padding:6px 10px;min-height:36px}
+button:focus-visible{outline:3px solid #ae5944}button:active{transform:translateY(1px)}
+nav button{background:none;border:none;font-size:15px;padding:5px 0;color:#595954;border-radius:0}
+nav .on{color:#8d2f22;box-shadow:inset 0 -3px #8d2f22;font-weight:650}
+h1{font-size:23px;letter-spacing:-.5px;margin:0 0 4px;line-height:1.25}
+p{margin:4px 0 10px}.tabs{gap:0}.tabs button{flex:1;padding:7px 1px;font-size:15px;border-radius:0}
+.tabs button:first-child{border-radius:6px 0 0 6px}.tabs button:last-child{border-radius:0 6px 6px 0}.tabs .on{background:#292b2b;color:#fff;border-color:#292b2b}
+.paper{background:#fff;border:1px solid #dfdcd5;box-shadow:0 2px 0 #e9e6df;padding:12px 15px 14px;margin:12px 0;border-radius:3px}
+.stock{font-size:16px;display:flex;align-items:center;gap:9px}.stock b{font-size:23px}.stock i{color:#8e8c84;font-style:normal}
+#number{font-size:17px;font-weight:650}.stamp{font-size:13px;color:#913226;font-weight:600}
+#ledger{border-bottom:1px dashed #bebbb4;border-top:1px dashed #bebbb4;margin:8px 0;padding:6px 0}
+.stub{display:grid;grid-template-columns:1.05fr 1fr 1.1fr;align-items:center;gap:7px;min-height:36px;font-size:16px;line-height:1.4;padding:4px 0}
+.stub b{font:650 17px ui-monospace,monospace;color:#803126}
+.stub strong{font-weight:620;text-align:center}.stub span{text-align:right;font-size:15px;color:#46463f}
+#message{font-size:17px;line-height:1.4;margin:0;font-weight:550}
+#info{font-size:15px;line-height:1.5;color:#585753;margin-top:3px}
+.bad{color:#993225}.good{color:#27584a}.controls{margin:10px 0}
+.controls button{flex:1;font-size:15px;padding:7px 3px}
+#peek{color:white;background:#303231;border-color:#303231}
+details{margin:10px 0 0;border-top:1px solid #d0ccc3;padding-top:10px}
+summary{cursor:pointer;font-weight:600}pre{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea{width:100%;display:block;resize:vertical;font:14px/1.5 ui-monospace,monospace;min-height:130px;margin:10px 0}
+#verify{font-size:15px}#tag{font-size:12px;line-height:1.3;color:#7b3c2c}
+@media(max-width:360px){main{padding:0 10px 25px}nav{gap:14px}h1{font-size:21px}.paper{padding:10px}}
+@media(max-width:399px){header{height:38px}.paper{margin:9px 0;padding:9px 12px 5px}.controls{margin:8px 0}nav{margin:5px 0 8px}#info{margin-bottom:4px}#ledger{margin:6px 0;padding:4px 0}.stub{min-height:34px}}
+</style>
+<main>
+<header><b>草莓蛋糕　/　预订账本</b><span id="tag">本地实测回放</span></header>
+<nav><button id="sales">两人同时买</button><button id="failure">中途断线</button><button id="retry">只想买一次</button></nav>
+<h1 id="title"></h1><p id="desc"></p>
+<div class="tabs" id="choices"></div>
+<section class="paper" aria-live="polite">
+ <div class="row"><div id="stock" class="stock"></div><span id="number"></span></div>
+ <div id="ledger"></div>
+ <p id="message"></p>
+ <p id="info"></p>
+</section>
+<div class="controls"><button id="peek"></button><button id="next"></button></div>
+<small id="footer"></small>
+<details id="files"><summary>看这一次的原始记录</summary><pre id="raw"></pre></details>
+<details id="custom"><summary>核对你自己的本地实验</summary>
+<p>用同目录 check.py 生成数据。换数量时，可以请 AI 在本地运行下方命令，把完整输出粘到这里。只读取这个程序的 JSON，不要粘真实客户信息。</p>
+<pre>python3 check.py --stock 3 --people 5</pre>
+<textarea id="paste" aria-label="实验结果" placeholder="粘贴本地输出"></textarea>
+<div class="controls"><button id="load">核对并查看</button><button id="reset">恢复示例</button></div>
+<p id="verify" role="status"></p>
+<small>仅检查样例格式、余额和对应凭证。导入内容不能证明数据来源或真实应用正确。关页即清空。</small>
+</details>
+<details><summary>练习说明</summary><p>两人同时买的错例是故意采用先查库存、再按旧数写回的做法。页面只读本次 Python 与 SQLite 运行记录，不会发起下单或访问服务器。切换页签查结果。默认每次订一件，成功一张就占一件。实际执行时谁先拿到会变化。中断及重试页使用固定对照，只切换第一组的数量和人数。</p></details>
+</main>
+<script>
+const sample={"serial": {"start": 1, "replies": [{"buyer": "小林", "request": "A", "seen": 1, "item": "蛋糕", "status": "confirmed", "ticket": 1}, {"buyer": "小周", "request": "B", "seen": 0, "item": "蛋糕", "status": "sold_out", "ticket": null}], "left": 0, "rows": [[1, "小林", "A"]], "decisions": []}, "ordinary": {"start": 1, "replies": [{"buyer": "小林", "request": "A", "seen": 1, "item": "蛋糕", "status": "confirmed", "ticket": 2}, {"buyer": "小周", "request": "B", "seen": 1, "item": "蛋糕", "status": "confirmed", "ticket": 1}], "left": 0, "rows": [[1, "小周", "B"], [2, "小林", "A"]], "decisions": []}, "fixed": {"start": 1, "replies": [{"buyer": "小林", "request": "A", "seen": 1, "item": "蛋糕", "status": "confirmed", "ticket": 1}, {"buyer": "小周", "request": "B", "seen": 1, "item": "蛋糕", "status": "sold_out", "ticket": null}], "left": 0, "rows": [[1, "小林", "A"]], "decisions": [["小周", "B", "蛋糕", null], ["小林", "A", "蛋糕", 1]]}, "double": {"start": 2, "replies": [{"buyer": "小林", "request": "A", "seen": 2, "item": "蛋糕", "status": "repeat", "ticket": 1}, {"buyer": "小林", "request": "A", "seen": 2, "item": "蛋糕", "status": "confirmed", "ticket": 1}], "left": 1, "rows": [[1, "小林", "A"]], "decisions": [["小林", "A", "蛋糕", 1]]}, "before": {"start": 1, "stage": "before_order", "midway": {"left": 1, "rows": [], "decisions": []}, "replies": [{"buyer": "小林", "request": "A", "seen": 1, "item": "蛋糕", "status": "confirmed", "ticket": 1}], "left": 0, "rows": [[1, "小林", "A"]], "decisions": [["小林", "A", "蛋糕", 1]]}, "before_commit": {"start": 1, "stage": "before_commit", "midway": {"left": 1, "rows": [], "decisions": []}, "replies": [{"buyer": "小林", "request": "A", "seen": 1, "item": "蛋糕", "status": "confirmed", "ticket": 1}], "left": 0, "rows": [[1, "小林", "A"]], "decisions": [["小林", "A", "蛋糕", 1]]}, "lost": {"start": 1, "stage": "after_commit", "midway": {"left": 0, "rows": [[1, "小林", "A"]], "decisions": [["小林", "A", "蛋糕", 1]]}, "replies": [{"buyer": "小林", "request": "A", "seen": 0, "item": "蛋糕", "status": "repeat", "ticket": 1}], "left": 0, "rows": [[1, "小林", "A"]], "decisions": [["小林", "A", "蛋糕", 1]]}, "same": {"start": 2, "stage": "after_commit", "midway": {"left": 1, "rows": [[1, "小林", "A"]], "decisions": [["小林", "A", "蛋糕", 1]]}, "replies": [{"buyer": "小林", "request": "A", "seen": 1, "item": "蛋糕", "status": "repeat", "ticket": 1}], "left": 1, "rows": [[1, "小林", "A"]], "decisions": [["小林", "A", "蛋糕", 1]]}, "new": {"start": 2, "stage": "after_commit", "midway": {"left": 1, "rows": [[1, "小林", "A"]], "decisions": [["小林", "A", "蛋糕", 1]]}, "replies": [{"buyer": "小林", "request": "B", "seen": 1, "item": "蛋糕", "status": "confirmed", "ticket": 2}], "left": 0, "rows": [[1, "小林", "A"], [2, "小林", "B"]], "decisions": [["小林", "A", "蛋糕", 1], ["小林", "B", "蛋糕", 2]]}};
+let data=sample,mode=0,version=0,show=false;
+const el=id=>document.getElementById(id);
+const ids=['sales','failure','retry'],sets=[['ordinary','fixed','serial'],['before','lost','before_commit'],['same','new','double']],labels=[['故意错例','改后','先后点'],['开单前断','回信丢了','保存前断'],['沿用编号','换新编号','连点两下']];
+const no=n=>String(n).padStart(3,'0');
+function node(p,tag,text,cls=''){let x=document.createElement(tag);x.textContent=text;x.className=cls;p.append(x);return x}
+function sel(a,y){a.classList.toggle('on',y);a.setAttribute('aria-pressed',String(y))}
+function switchTab(i){mode=i;choose(0)}
+function choose(i){version=i;show=mode!==1;draw()}
+function draw(){
+ let k=sets[mode][version],r=data[k],v=mode===1&&!show?r.midway:r,n=v.rows.length;
+ const count=r.start,people=r.replies.length;
+ ids.forEach((name,i)=>sel(el(name),mode===i));
+ el('sales').textContent=data.fixed.replies.length===2?'两人同时买':'多人同时买';
+ el('choices').replaceChildren();labels[mode].forEach((name,i)=>{const b=node(el('choices'),'button',name);b.id='v'+i;b.onclick=()=>choose(i);sel(b,i===version)});
+ el('title').textContent=mode===0?(count===1?'只剩一个，能开几张取货单？':'有 '+count+' 个，能开几张取货单？'):mode===1?'小林没等到回信，单子存了吗？':'两个蛋糕，小林只想买一个';
+ el('desc').textContent=mode===0?(version===2?'先等上一位买完，下一位才看库存。':people+' 个人都看见还剩 '+count+' 个，再分别点购买。'):mode===1?['刚扣库存，还没开单就中断。','已保存，但回信没送到手机。','已写好单子，整笔还没保存就中断。'][version]:['头一次用 A，下次仍然带着 A 来查。','头一次用 A，再点时却换成了 B。','两次几乎同时点，都用编号 A。'][version];
+ el('stock').replaceChildren();node(el('stock'),'span','库存');node(el('stock'),'b',count);node(el('stock'),'i','→');node(el('stock'),'b',v.left);
+ el('number').textContent=mode===0&&!show?'取货单已遮住':'取货单 '+n+' 张';
+ el('ledger').replaceChildren();
+ if(mode===0&&!show){node(el('ledger'),'p','你会让这版上线吗？','stamp')}
+ else if(!n){node(el('ledger'),'p','还没有保存下来的单子。')}
+ else for(const [id,name,q] of v.rows){const x=node(el('ledger'),'div','','stub');node(x,'b','No.'+no(id));node(x,'strong',name);node(x,'span','请求 '+q)}
+ let msg='',info='',bad=false;
+ if(mode===0){
+  if(!show){msg='只看余量，先猜有几张单。';info='再点下边的按钮，核对店里答应了几个人。'}
+  else if(n+v.left!==count){bad=true;msg='账不对。开了 '+n+' 张单，还显示剩 '+v.left+' 个。';info='每个人都按刚才看到的数减一，后写的盖掉了先写的。'}
+  else{const lose=r.replies.filter(t=>t.status==='sold_out').map(t=>t.buyer);msg=lose.length===1?lose[0]+'看到售罄。':n+' 人拿到取货单。';info=version===2?'先后点没有撞在一起。这一轮用的仍是旧做法。':'写入时还有货才能扣。订单和扣减一起保存。'}
+ }else if(mode===1){
+  msg=show?(r.midway.rows.length?'找回原单 001，没有再扣。':'这次才开出 001。'):(n?'店里有单，手机没收到。':'整笔没存好，库存已恢复。');
+  info=show?'对照重试前后，看看店里到底开了几张。':'用同一个请求编号 A，再问一次。'
+ }else{
+  bad=n>1;msg=bad?'库存对得上，客人却多订了一份。':version===2?'按了两下，只存了一张单。':'再次查询，拿回的还是 001。';
+  info=bad?'新编号被当成另一次购买。两张单都给了小林。':'查同一次购买，先找原单。真的要再买，才用新编号。'
+ }
+ el('message').textContent=msg;el('message').className=bad?'bad':show?'good':'';
+ el('info').textContent=info;
+ el('peek').textContent=mode===0?(show?'遮住取货单':'看取货单'):mode===1?(show?'回到中断时':'原编号重试'):(version===0?'换新编号试试':'改回原编号');
+ el('next').textContent=mode===0?(version===1?'看故意错例':'看改后'):mode===1?(version===1?'试开单前断':'试回信丢了'):'试连点两下';
+ el('footer').textContent=mode===1?(show?'目前看到的是重试后的账。':'目前看到的是断线那一刻的账。'):'一张成功取货单占一个蛋糕。没有实际付款。';
+ el('raw').textContent=JSON.stringify(r,null,2)
+}
+ids.forEach((id,i)=>el(id).onclick=()=>switchTab(i));
+el('peek').onclick=()=>{if(mode===2)return choose(version===0?1:0);show=!show;draw()};
+el('next').onclick=()=>choose(mode===2?2:version===1?0:1);
+function verify(d){
+ const check=x=>{if(!x)throw Error('bad')};
+ for(const k of sets.flat()){
+  const r=d[k];check(Number.isInteger(r.start)&&r.start>=1&&r.start<=10&&r.replies.length>=1&&r.replies.length<=12);
+  for(const v of (sets[1].includes(k)||['same','new'].includes(k)?[r.midway,r]:[r])){
+   check(Number.isInteger(v.left)&&v.left>=0&&v.left<=r.start&&Array.isArray(v.rows)&&v.rows.length<=12);
+   v.rows.forEach(([n,b,q],i)=>check(n===i+1&&typeof b==='string'&&b.length<=8&&/^[A-L]$/.test(q)));
+   if(k!=='ordinary')check(v.rows.length+v.left===r.start);
+  }
+  for(const x of r.replies){check(typeof x.buyer==='string'&&x.buyer.length<=8);
+   if(x.ticket!==null)check(r.rows.some(y=>y[0]===x.ticket&&x.buyer===y[1]&&x.request===y[2]));
+   else check(x.status==='sold_out')}
+  if(sets[0].includes(k)){
+    check(r.start===d.fixed.start&&r.replies.length===d.fixed.replies.length&&r.replies.length>=2);
+    check(r.rows.length===(k==='ordinary'?r.replies.length:Math.min(r.start,r.replies.length)))
+  }else{
+    check(r.start===sample[k].start&&JSON.stringify(r.rows)===JSON.stringify(sample[k].rows));
+    if(k!=='double')check(JSON.stringify(r.midway.rows)===JSON.stringify(sample[k].midway.rows))
+  }
+ }
+}
+el('load').onclick=()=>{try{let d=JSON.parse(el('paste').value);verify(d);data=d;switchTab(0);el('tag').textContent='已导入本地记录';el('verify').textContent='核对完成。向上看账单。'}catch(e){el('verify').textContent='未导入。请使用本期完整输出，检查各项余额和取货单。'}};
+el('reset').onclick=()=>{data=sample;el('paste').value='';el('tag').textContent='本地实测回放';el('verify').textContent='';switchTab(0)};
+draw();window.ready=true;
+</script></html>
