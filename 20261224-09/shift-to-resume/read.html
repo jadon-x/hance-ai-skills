@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>简历原话对照页</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#282621;font:18px/1.55 system-ui,'PingFang SC',sans-serif}
+main{max-width:650px;padding:20px;margin:auto;overflow-wrap:anywhere}
+h1{font-size:27px;margin:0 auto 12px}p{margin:8px auto}
+label{display:block;font-weight:600;margin:8px auto 4px}
+button,textarea{font:inherit;border:1px solid #b2aea6;background:#fff;color:#292722;padding:7px 12px;border-radius:6px}
+button{cursor:pointer}button[aria-pressed=true],button:hover{background:#693448;color:#fff;border-color:#693448}
+textarea{width:100%;min-height:130px;display:block}
+small{color:#625b58;display:block;font-size:15px}
+summary{cursor:pointer;padding:9px 0;font-weight:600;color:#693448}
+nav,#checks{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+#bullet{font-size:1.19em;font-weight:600;line-height:1.58}
+#found{white-space:pre-wrap;background:#f7f5ef;padding:12px;border-left:4px solid #827551}
+mark{background:#f1dbae;color:#2b2010;border-bottom:1px solid #ac7f2d}
+#note{font-size:.91em;color:#6c3b35}
+</style>
+<main>
+<h1>简历原话对照页</h1>
+<p class="intro">先选一份模拟记录，点简历下方的动作，看看原话里写的是谁。想换工作经历，展开下面的输入框。</p>
+<nav><button id="mine">我重新抛光</button><button id="other">同事补抛</button></nav>
+<details id="more"><summary>换成自己的记录和 AI 回答</summary>
+<small>先在 AI 对话里用 SKILL.md。把原记录和这次仍有效的补充合在一起。下框首行写简历句，另起一行写“查原话”，之后每行写“动作 ← 原文里的连续字句”。最后一行写“没写进去”。网页离线使用，不发送或保存输入。</small>
+<label for="memo">脱敏记录</label><textarea id="memo"></textarea>
+<label for="draft">AI 回答</label><textarea id="draft"></textarea>
+<nav><button id="run">逐句对照</button><button id="clearAll">清空</button></nav></details>
+<p id="bullet"></p>
+<small id="total" role="status"></small>
+<div id="checks"></div>
+<div id="found"></div>
+<p id="note">找到原话只说明文字相同，主语和结论是否相符仍要自己读。</p>
+</main>
+<script>
+const demoData={"原问": "应聘商场保洁员，帮我把这段写成一句具体的简历经历。\n我用地板抛光机做大堂。\n交班本写着，夜班组共养护 1200 平方米。\n入口有两道轮印，开门前已处理。", "原答": "用地板抛光机养护商场大堂地面。\n入口那两道轮印，你当时具体做了哪一步？\n查原话\n工具和区域 ← 我用地板抛光机做大堂。\n没写进去\n1200 平方米是全组的量。“已处理”也没说是谁处理的。", "追问": "轮印是我发现的。我用抛光机又抛了一遍，领班复查看过，轮印没了。", "追答": "用地板抛光机养护大堂地面，发现入口有两道轮印后重新抛光，领班复查确认轮印已清除。\n查原话\n工具和区域 ← 我用地板抛光机做大堂。\n位置和数量 ← 入口有两道轮印\n发现 ← 轮印是我发现的。\n重新抛光 ← 我用抛光机又抛了一遍\n复查和结果 ← 领班复查看过，轮印没了。\n没写进去\n全组的面积不能写成个人完成量。", "再问": "把补充改成这句，按新记录重写。\n轮印是我发现的。我通知同事来补抛，领班复查看过，轮印没了。", "再答": "用地板抛光机养护大堂地面，发现入口有两道轮印，通知同事补抛，领班复查确认轮印已清除。\n查原话\n工具和区域 ← 我用地板抛光机做大堂。\n位置和数量 ← 入口有两道轮印\n发现 ← 轮印是我发现的。\n通知同事 ← 我通知同事来补抛\n复查和结果 ← 领班复查看过，轮印没了。\n没写进去\n这次补抛的是同事，不能再写成自己重新抛光。"},el=k=>document.getElementById(k)
+function draw(){
+ const text=el('memo').value.trim(), lines=el('draft').value.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
+ const start=lines.indexOf('查原话'),end=lines.indexOf('没写进去')
+ const valid=text&&start===1&&end>start+1
+ const entries=valid?lines.slice(start+1,end).map(row=>row.split('←').map(a=>a.trim())):[]
+ const ok=entries.length>0&&entries.every(r=>r.length===2&&r[0]&&r[1])
+ const box=el('found'),tray=el('checks')
+ tray.replaceChildren();box.replaceChildren();box.hidden=!ok
+ el('bullet').textContent=ok?lines[0]:''
+ if(!ok){el('total').textContent='请核对记录、简历句、查原话、箭头和没写进去这几项。';return}
+ let count=0
+ for(const [tag,quote] of entries){
+  const at=text.indexOf(quote),b=document.createElement('button')
+  b.textContent=tag+(at<0?' · 待核':'')
+  b.onclick=()=>{
+    for(const a of tray.children)a.setAttribute('aria-pressed',a===b?'true':'false')
+    if(at<0){box.textContent='原记录找不到这段话，请先核实。\n'+quote;return}
+    const m=document.createElement('mark');m.textContent=quote
+    box.replaceChildren(text.slice(0,at),m,text.slice(at+quote.length))
+    if(text.indexOf(quote,at+1)>=0)box.append('\n同一句出现多次，请核对上下文。')
+  }
+  tray.append(b)
+  if(at>=0)count++
+ }
+ el('total').textContent='找到 '+count+' / '+entries.length+' 段原话。点下面的词查主语。'
+ tray.firstChild.click()
+}
+function example(second){
+ el('more').open=false
+ el('memo').value=demoData.原问.split('\n').slice(1).join('\n')+'\n'+(second?demoData.再问.split('\n')[1]:demoData.追问)
+ el('draft').value=second?demoData.再答:demoData.追答
+ el('mine').setAttribute('aria-pressed',String(!second));el('other').setAttribute('aria-pressed',String(second));draw()
+}
+el('other').onclick=()=>example(true);el('mine').onclick=()=>example(false)
+function reset(){for(const k of ['mine','other'])el(k).removeAttribute('aria-pressed');draw()}
+el('run').onclick=reset
+el('clearAll').onclick=()=>{el('memo').value=el('draft').value='';reset()}
+el('memo').oninput=el('draft').oninput=reset
+example(false)
+</script></html>
