@@ -1,0 +1,149 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>两种拼法，都能读通吗？</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fffefa;color:#242721;font:16px/1.52 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main,aside{width:min(100%,620px);margin:0 auto;padding:13px 13px 6px}
+header{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:0 0 8px;border-bottom:1px solid #deddd4;font-size:14px}
+header b{letter-spacing:.02em}button,textarea{font:inherit;color:inherit}button{border:1px solid #c6c6bd;background:#fffefa;border-radius:5px;min-height:40px;padding:4px 8px;cursor:pointer;font-weight:530}
+button:disabled{cursor:default;opacity:.54}
+header button{min-height:30px;padding:2px 5px;border:0;border-radius:0;border-bottom:2px solid transparent}
+header button.active{color:#9c3527;border-bottom-color:#a23e2d;font-weight:680}
+h1{margin:12px 0 3px;font-size:clamp(21px,6.3vw,30px);line-height:1.3}
+#help{margin:4px 0 10px;font-size:14px;color:#61635a}
+#board{background:#e9e8df;padding:10px 5px 13px;display:grid;gap:3px;overflow:hidden;border-radius:2px}
+.strip{min-width:0;overflow:hidden;text-align:center;background:#fffefa;box-shadow:0 2px 2px #342e201c;line-height:1.3;border-top:2px solid #fffefa}
+.strip b,.strip span{display:flex;justify-content:center;align-items:center;white-space:nowrap}
+.strip b{letter-spacing:.04em;font-size:13px;font-weight:640;color:#676860;min-height:21px}
+.strip span{font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-weight:520;min-height:38px}
+.strip span+span{border-top:1px dotted #c9c8be}
+.strip .mask{font-size:18px;background:repeating-linear-gradient(130deg,#e7e5dc,#e7e5dc 2px,#f6f5ed 2px,#f6f5ed 6px);color:#848577}
+.strip.moved{border-color:#a13926}.moved b,.moved span:not(.mask){color:#962f23;background:#fff1e7}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 7px}
+nav button.active{background:#2f3533;color:white;border-color:#2f3533}
+#check{display:grid;gap:7px;grid-template-columns:1fr 1fr;margin-bottom:11px}
+#reveal:not(:disabled){color:#913422;border-color:#b4654a}
+#pairs{padding:8px 0 0;border-top:1px solid #d7d8cd}
+#pairs article{border-left:3px solid #dbdad2;margin:5px 0 10px;padding:2px 0 2px 9px}
+#pairs .current{border-left-color:#ac4024}
+article small{font-weight:560;color:#656761;font-size:13px}
+article p{margin:2px 0 0;overflow-wrap:anywhere;line-height:1.5;letter-spacing:.01em}
+article .lower{font-family:"Songti SC",serif;font-weight:620}
+mark{background:#ffebc4;color:#852e20}
+#call{padding-top:8px;border-top:1px solid #d9d8ce}
+#answer{display:block;color:#913422;font-size:18px}
+#reason{margin:3px 0 0;font-size:15px}
+footer{font-size:13px;color:#66685e;padding:10px 0 4px}
+aside{padding:2px 14px 42px;font-size:15px}summary{font-weight:bold;cursor:pointer}
+details{padding:14px 0;border-top:1px solid #dbdad2}
+textarea{width:100%;min-height:130px;background:white;padding:8px;display:block;margin:10px 0;border:1px solid #cac8bd;resize:vertical}
+#error{color:#9c3f2a}
+@media(max-width:350px){header{font-size:13px}header button{padding-inline:2px}nav button,#check button{font-size:14px}article p{font-size:15px}}
+@media(min-width:460px){article p{font-size:20px}}
+</style>
+<main>
+<header><b>韩策　/　碎纸实验</b><div><button id="rain">送伞</button><button id="rose">送花</button><button id="tea">茶叶</button></div></header>
+<h1 id="q"></h1>
+<p id="help">每条纸上下连在一起。先只看上面一行。</p>
+<section id="board" aria-label="按编号摆放的纸条"></section>
+<nav><button id="mix">看散条</button><button id="one">拼法一</button><button id="two">拼法二</button></nav>
+<div id="check"><button id="under">看下行</button><button id="reveal">对原稿</button></div>
+<div id="pairs"></div>
+<section id="call" aria-live="polite"><b id="answer"></b><p id="reason"></p></section>
+<footer id="notice">自拟数字样纸 · 同一页，方向已知，沿字缝竖切</footer>
+</main>
+<aside>
+<details><summary>换成自己的练习</summary>
+<p>只用自拟或有权使用的无敏感内容。每条上、下各一到三个字。先把私有底稿另存，别发给模型。混页、缺条、切到半个字时不要用这份小实验下结论。</p>
+<p>把编号示意和 SKILL.md 给看图模型，要求给出两种排法的 JSON。自己核过每个字后，粘到下面载入。选两种拼法，点“看下行”。你也可以点“填入例子”看数据格式。</p>
+<textarea maxlength="6000" id="raw" aria-label="编号与两种排法"></textarea>
+<button id="demo">填入例子</button> <button id="load">载入</button> <button id="reset">恢复</button>
+<p role="alert" id="error"></p></details>
+<details><summary>为什么不能光看拼出来的句子？</summary>
+<p>一张纸的上下两行必须跟着同一组编号走。如果只把送货地点对调，下行的字很可能不通。也可能两个地点下面刚好是同样的字，仍分不出哪一张是真稿。</p>
+<p>三份内置练习有原稿。网页只按编号重新排字，不联网、不调用模型。导入自己的材料后没有标准答案，需自己对原件。它不能扫描碎片或验证真实碎纸机的表现。</p>
+</details>
+</aside>
+<script>
+const el=k=>document.getElementById(k);
+const deck=[{"strips": [["A", "书包", "的花"], ["B", "，把", "台上"], ["C", "前台", "把阳"], ["D", "留在", "搬进"], ["E", "今天", "下雨"], ["F", "西门", "屋里"], ["G", "把伞", "以前"], ["H", "送到", "记得"]], "orders": ["EGHFBADC", "EGHCBADF"], "key": "EGHCBADF"}, {"strips": [["A", "送到", "准时"], ["B", "红花", "上午"], ["C", "东楼", "出发"], ["D", "先把", "今天"], ["E", "送到", "九点"], ["F", "白花", "两点"], ["G", "北门", "出发"], ["H", "，把", "下午"]], "orders": ["DBECHFAG", "DBEGHFAC"], "key": "DBECHFAG"}, {"strips": [["A", "书店", "前请"], ["B", "茶叶", "上午"], ["C", "南门", "抽屉"], ["D", "送去", "出门"], ["E", "点心", "钥匙"], ["F", "再把", "完的"], ["G", "送到", "放回"], ["H", "以后", "把用"]], "orders": ["BDCHFEGA", "BDAHFEGC"], "key": "BDAHFEGC"}];
+const ids=['rain','rose','tea'],btns=['mix','one','two'];
+const questions=['伞送西门，还是送前台？','红花送东楼，还是送北门？','茶叶送南门，还是送书店？'];
+const example={strips:[['A','车站','走'],['B','包送','明天'],['C','花送','下午'],['D','前台','走']],orders:['BACD','BDCA']};
+let idx=0,d=deck[0],order=0,opened=false,checked=false;
+function make(parent,tag,txt,cls=''){const n=document.createElement(tag);n.textContent=txt;n.className=cls;parent.append(n);return n}
+function field(c,k){return d.strips[c.charCodeAt(0)-65][k]}
+function join(s,k){return [...s].map(c=>field(c,k)).join('')}
+function same(){return join(d.orders[0],2)===join(d.orders[1],2)}
+function hilite(id,on){el(id).classList.toggle('active',on);el(id).setAttribute('aria-pressed',String(on))}
+function render(){
+ const count=d.strips.length;
+ const s=order?d.orders[order-1]:d.strips.map(r=>r[0]).join('');
+ const changed=[...s].filter(c=>d.orders[0].indexOf(c)!==d.orders[1].indexOf(c));
+ el('q').textContent=questions[idx]||'两种排法，哪一种能排除？';
+ el('help').textContent=opened?'橙色纸条换过位置。看它带走了哪几个字。':'每条纸上下连在一起。先只看上面一行。';
+ el('notice').textContent=idx>=0?'自拟数字样纸 · 同一页，方向已知，沿字缝竖切':'导入材料 · 本页只按编号拼接，请自行核对原件';
+ let board=el('board');board.replaceChildren();board.style.gridTemplateColumns='repeat('+count+',minmax(0,1fr))';
+ for(const c of s){
+  const n=make(board,'div','','strip'+(changed.includes(c)?' moved':''));
+  make(n,'b',c);
+  for(const k of [1,2]){
+   const hide=k===2&&!opened;
+   const t=make(n,'span',hide?'?':field(c,k),hide?'mask':'');
+   if(!hide){
+    let size=Math.min(27,Math.floor((n.clientWidth-1)/[...t.textContent].length));
+    t.style.fontSize=size+'px';
+    while(size>8&&t.scrollWidth>n.clientWidth)t.style.fontSize=(--size)+'px'
+   }
+  }
+ }
+ ids.forEach((u,j)=>hilite(u,j===idx));btns.forEach((u,j)=>hilite(u,j===order));
+ el('under').textContent=opened?'遮住下行':'看下行';
+ el('reveal').disabled=!opened||!d.key;el('reveal').textContent=d.key?(checked?'收起原稿':'对原稿'):'请自查底稿';
+ const p=el('pairs');p.replaceChildren();
+ d.orders.forEach((seq,i)=>{
+  const n=make(p,'article','','puzzle'+(order===i+1?' current':''));
+  const m=checked?(d.key===seq?'　✓ 与底稿相同':'　与底稿不同'):'';
+  make(n,'small',['拼法一','拼法二'][i]+'　'+seq+m);
+  for(const k of opened?[1,2]:[1]){
+   const t=make(n,'p','',k===2?'lower':'');
+   for(const c of seq){if(changed.includes(c))make(t,'mark',field(c,k));else t.append(field(c,k))}
+  }
+ });
+ let title='两句都读得通。先别送。',note='点“拼法一”和“拼法二”，再打开下行。';
+ if(idx<0){title='先读两种排法。';note='标亮的是换了位置的字。先核原句有没有抄错。'}
+ if(opened){
+   if(same()){title='下面两句完全一样，分不出来。';note=idx===1?'东楼和北门下方都是“出发”。先问清红花送哪儿。':'换过的纸条没改变下行。再找其他依据。'}
+   else if(idx===0){title='“搬进把阳”还是“搬进屋里”？';note='拼法二能读出“把阳台上的花搬进屋里”。再对原稿。'}
+   else if(idx===2){title='“放回抽屉”接得上。';note='第二种更通顺。底稿没打开前，先当候选。'}
+   else{title='下行变了，哪句还读得通？';note='网页只管排字，不能判断原意，请另对原件。'}
+ }
+ if(checked){
+  title='底稿 · '+d.key;
+  note=join(d.key,1)+'。'+(same()?'两个“出发”没区别，只看纸条不能定。':'看上面两行和编号是否都对得上。')
+ }
+ el('answer').textContent=title;el('reason').textContent=note;
+}
+function start(i,obj){idx=i;d=i<0?obj:deck[i];order=0;opened=false;checked=false;render()}
+ids.forEach((u,i)=>el(u).onclick=()=>start(i));btns.forEach((u,i)=>el(u).onclick=()=>{order=i;render()});
+el('under').onclick=()=>{opened=!opened;checked=false;render()};
+el('reveal').onclick=()=>{if(opened&&d.key){checked=!checked;render()}};
+el('demo').onclick=()=>{el('raw').value=JSON.stringify(example)};
+function accept(obj){
+ if(!obj||typeof obj!=='object'||Array.isArray(obj)||Object.keys(obj).sort().join()!=='orders,strips')throw 0;
+ const a=obj.strips,o=obj.orders;
+ if(!Array.isArray(a)||a.length<3||a.length>10)throw 0;
+ const labels='ABCDEFGHIJ'.slice(0,a.length);
+ a.forEach((r,i)=>{if(!Array.isArray(r)||r.length!==3||r[0]!==labels[i]||!r.slice(1).every(x=>typeof x==='string'&&x.trim()&&[...x].length<=3&&!/[\x00-\x1f\x7f]/.test(x)))throw 0});
+ if(!Array.isArray(o)||o.length!==2||o[0]===o[1]||!o.every(x=>typeof x==='string'&&[...x].sort().join('')===labels))throw 0
+}
+el('load').onclick=()=>{
+ try{
+  if(el('raw').value.length>6000)throw 0;
+  const x=JSON.parse(el('raw').value);accept(x);start(-1,x);el('error').textContent='已载入。往上核对每条纸。'
+ }catch(e){el('error').textContent='载入失败，原题已保留。检查编号是否从 A 起连续、每行一至三个字、两种排法各用每条一次。'}
+};
+el('reset').onclick=()=>{el('error').textContent='';el('raw').value='';start(0)};
+window.addEventListener('resize',render);render();window.ready=true;</script></html>
