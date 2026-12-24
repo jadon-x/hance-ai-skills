@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'none';form-action 'none';base-uri 'none'">
+<title>移一根火柴，看答案是怎么来的</title>
+<style>
+*{box-sizing:border-box}
+body{font:17px/1.55 system-ui,"PingFang SC",sans-serif;margin:0;color:#252c31;background:#fff}
+main{max-width:520px;margin:20px auto;padding:0 16px}
+h1{font-size:26px;margin:12px 0}
+.hint,aside{color:#54616a;font-size:15px;margin:12px 0}
+.row,nav{display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap}
+input,button{font:inherit;border:1px solid #8897a1;color:inherit;background:#fff;padding:5px 10px;border-radius:7px;cursor:pointer}
+input[type=text]{width:66px;font-weight:650;letter-spacing:1px;cursor:text}
+input[type=checkbox]{width:19px;height:19px;vertical-align:middle;accent-color:#0d695f}
+label{white-space:nowrap}button:hover{background:#f4f7f7}
+button[aria-pressed=true],#check{color:white;background:#145e58;border-color:#145e58}
+canvas{width:100%;height:174px;display:block;background:#f8f8f6;border-radius:10px}
+#result{font-size:18px;line-height:1.5;font-weight:650;min-height:54px;color:#124e48;white-space:pre-wrap}
+#result.bad{color:#943d29}aside{border-top:1px solid #d4dbde;padding:14px 0}
+</style>
+<main>
+<h1>移一根火柴，让它变小</h1>
+<p class="hint">按电子钟摆三个数字，可以把火柴转向。先想一个答案，再点下方的数字，看红色火柴怎么走。</p>
+<div class="row"><label>起点 <input type="text" inputmode="numeric" id="origin" value="603"></label><label><input id="strict" type="checkbox">必须是三位数</label><button id="reset">重来</button></div>
+<canvas id="board" width="1000" height="480" aria-label="火柴摆法与移动示范"></canvas>
+<nav id="answers" aria-label="所有更小的答案"></nav>
+<div class="row"><label>我的猜法 <input id="guess" type="text" inputmode="numeric" placeholder="500"></label><button id="check">验一验</button><button id="again">看起点</button></div>
+<div role="status" id="result"></div>
+<aside>红色实线是挪走的火柴，青色虚线标出原来的位置。验错时，红色标出需要拿走的火柴，青色虚线是需要补的位置。点“看起点”撤回演示。<br><br>固定三格，只用七段数字，6 和 9 都有上下横。原题要求更小，不求最小。第一格放 0 时，勾上“三位数”会把这个答案排除。换题时在起点填满三个数字。不能加符号或翻转整张纸。</aside>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const glyphs=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg']
+const slots=Array.from({length:21},(_,i)=>String(1+Math.floor(i/7))+'abcdefg'[i%7])
+const occupied=s=>slots.filter(x=>glyphs[+s[x[0]-1]].includes(x[1]))
+function decode(set){
+ let str=''
+ for(let i=1;i<=3;i++){
+  const j=glyphs.indexOf(slots.filter(x=>x[0]==i&&set.has(x)).map(x=>x[1]).join(''))
+  if(j<0)return ''
+  str+=j
+ }
+ return str
+}
+const valid=s=>/^[0-9]{3}$/.test(s)
+function moves(s,strict){
+ if(!valid(s))return []
+ const sticks=occupied(s),blank=slots.filter(x=>!sticks.includes(x)),choices=[]
+ for(const from of sticks)for(const to of blank){
+  const set=new Set(sticks);set.delete(from);set.add(to)
+  const t=decode(set)
+  if(t&&t<s&&(!strict||t[0]!=='0'))choices.push({t,from,to})
+ }
+ return choices.sort((x,y)=>+x.t- +y.t)
+}
+const loc=x=>'第'+x[0]+'格'+({a:'顶部',b:'右上',c:'右下',d:'底部',e:'左下',f:'左上',g:'正中'})[x[1]]
+let chosen='',checking=false,rafID=0,viewState
+function draw(){
+ const s=el('origin').value,strict=el('strict').checked,t=checking?el('guess').value:chosen
+ const list=moves(s,strict),base=valid(s)?occupied(s):[],target=valid(t)?occupied(t):[]
+ const lost=target.length?base.filter(x=>!target.includes(x)):[],gain=target.length?target.filter(x=>!base.includes(x)):[]
+ let message='',fail=true
+ if(!valid(s))message='起点请填三个数字。'
+ else if(!checking&&!t){fail=false;message=list.length?'共 '+list.length+' 种更小的摆法。点数字看移法。':'没有符合条件的移法。'}
+ else if(!valid(t))message='猜法请填三个数字，保留开头的零。'
+ else if(t>=s)message='结果必须小于 '+s+'。'
+ else if(strict&&t[0]==='0')message=t+' 开头是 0，不是三位数。'
+ else if(lost.length!==1||gain.length!==1)message=t+' 不行。要拿走 '+lost.length+' 根，补上 '+gain.length+' 根。\n'+(lost.length===gain.length?'总数相同，位置对不上。':'火柴总数变了。')
+ else{fail=false;message=s+' → '+t+'　只移 1 根\n'+loc(lost[0])+' → '+loc(gain[0])}
+ const menu=el('answers');menu.replaceChildren()
+ for(const item of list){
+  const b=document.createElement('button');b.textContent=item.t;b.id='pick'+item.t
+  b.setAttribute('aria-pressed',String(t===item.t))
+  b.onclick=()=>{checking=false;chosen=item.t;el('guess').value='';draw();playMove()}
+  menu.append(b)
+ }
+ el('result').textContent=message;el('result').className=fail?'bad':''
+ viewState={s,t,strict,list,base,lost,gain,fail}
+ cancelAnimationFrame(rafID);paint(1)
+ return viewState
+}
+function paint(progress){
+ const c=el('board'),g=c.getContext('2d'),v=viewState
+ g.clearRect(0,0,c.width,c.height)
+ const pos=x=>{
+  const [dx,y,a]=({a:[0,48,0],b:[96,144,90],c:[96,336,90],d:[0,432,0],e:[-96,336,90],f:[-96,144,90],g:[0,240,0]})[x[1]]
+  return [500+(Number(x[0])-2)*316+dx,y,a]
+ }
+ function stick([x,y,a],style){
+  g.save();g.translate(x,y);g.rotate(a*Math.PI/180);g.lineCap='round'
+  g.lineWidth=style===2?9:23;g.strokeStyle=['#a57945','#c43827','#0e796d'][style]
+  if(style===2)g.setLineDash([17,21])
+  g.beginPath();g.moveTo(-74,0);g.lineTo(74,0);g.stroke()
+  if(style!==2){
+   g.lineWidth=6;g.strokeStyle=style?'#f37359':'#e2ba88';g.stroke()
+   g.fillStyle=style?'#922518':'#543827';g.beginPath();g.ellipse(-72,0,21,16,0,0,2*Math.PI);g.fill()
+  }
+  g.restore()
+ }
+ for(const x of v.base)if(!v.lost.includes(x))stick(pos(x),0)
+ if(!valid(v.s))return
+ if(v.fail){
+  for(const x of v.lost)stick(pos(x),1)
+  for(const x of v.gain)stick(pos(x),2)
+ }else if(v.lost.length===1){
+  const a=pos(v.lost[0]),b=pos(v.gain[0]),u=progress*progress*(3-2*progress)
+  stick(a,2);stick(a.map((k,i)=>k+(b[i]-k)*u-(i===1?55*Math.sin(Math.PI*u):0)),1)
+ }
+}
+function playMove(){
+ if(typeof saved!=='undefined'||viewState.fail||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const start=performance.now()
+ function step(t){let u=Math.min(1,Math.max(0,(t-start)/1100));paint(u);if(u<1)rafID=requestAnimationFrame(step)}
+ step(start)
+}
+function clearChoice(){checking=false;chosen='';el('guess').value='';draw()}
+el('origin').oninput=el('strict').onchange=el('again').onclick=clearChoice
+el('reset').onclick=()=>{el('origin').value='603';el('strict').checked=false;clearChoice()}
+el('check').onclick=()=>{checking=true;chosen='';draw();playMove()}
+el('guess').oninput=()=>{chosen='';checking=false;draw()}
+el('guess').onkeydown=e=>{if(e.key==='Enter')el('check').click()}
+draw()
+</script></html>
