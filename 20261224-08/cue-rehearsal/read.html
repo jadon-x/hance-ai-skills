@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'none';form-action 'none';base-uri 'none'">
+<title>对词本 · 一个人也能练接词</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:#202326;font:17px/1.55 -apple-system,"PingFang SC",sans-serif}
+main{max-width:600px;margin:22px auto;padding:0 18px;overflow-wrap:anywhere}
+main h1{font:650 29px/1.3 "Songti SC",serif;margin:18px 0}
+button,textarea,input{font:inherit;color:inherit;background:white;border:1px solid #93999b;border-radius:6px}
+button{cursor:pointer;padding:7px 12px}
+button.hot{background:#8f303a;color:white;border-color:#8f303a}
+button:disabled{color:#696d71;background:#f3f3f3;border-color:#ddd;cursor:default}
+#part{width:106px;padding:3px 8px}
+#scriptBox{display:block;font-size:16px;line-height:1.65;resize:vertical;padding:10px;width:100%;height:170px;margin:8px 0}
+#allow{width:18px;height:18px;accent-color:#8f303a;vertical-align:middle}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+#result{color:#852736;font-weight:600;margin:10px 0;white-space:pre-wrap}
+#desk{border-top:1px solid #bac0c3;padding-top:10px}
+#cue,#response{font-size:25px;font-weight:600;line-height:1.4;margin:4px 0 12px}
+#scene{color:#843343;font-weight:600;font-size:19px;margin:8px 0}
+#speaker,#progressText,#myName,aside,#help{font-size:15px;color:#555f62}
+#progressText{display:flex;justify-content:space-between;margin:5px 0 12px}
+#mine{border-left:3px solid #aa5b61;padding:5px 13px;margin:14px 0;background:#faf8f6}
+#response{font-size:22px;margin-bottom:4px}
+#summary{font-size:21px;font-weight:600;margin:16px 0}
+aside{border-top:1px solid #ccc;padding-top:15px;margin-top:25px}
+</style>
+<main>
+<h1>一个人的对词本</h1>
+<section id="formArea">
+<div class="row"><label>我演 <input type="text" id="part" value="阿禾" maxlength="24"></label><button id="demo">恢复例子</button></div>
+<label for="scriptBox">一行一轮，竖线后面是你的词</label>
+<textarea id="scriptBox" rows="6" spellcheck="false">（蛋糕刚推来）小满：现在能开灯了吗？｜阿禾：等等，她还没许愿。
+（蜡烛吹灭了）小满：现在能开灯了吗？｜阿禾：开吧，拍张合照。</textarea>
+<label><input type="checkbox" id="allow"> 碰到重样的提问，补上原稿动作</label>
+<div id="result" role="status"></div>
+<div class="row"><button class="hot" id="start">开始对词</button><button id="random">打乱顺序练</button></div>
+<div id="help">如果有两种接法，先看看括号里有什么动作。检查动作有没有直接泄露台词。每句只放一个说话人，角色名后面用冒号。可以用全角或半角竖线。改稿会重置本轮记录。</div>
+</section>
+<section id="desk" hidden>
+<div id="progressText"><span id="kind"></span><span id="score"></span></div>
+<div id="roundArea">
+<div id="scene"></div><div id="speaker"></div><div id="cue"></div>
+<div id="mine"><div id="myName"></div><div id="response" aria-live="polite"></div></div>
+<button id="showLine" class="hot">说完了，看原句</button>
+<div class="row" id="judges" hidden><button id="miss">串词了</button><button class="hot" id="right">接对了</button></div>
+</div>
+<div id="summary" hidden></div>
+<div class="row"><button id="retry">只练错句</button><button id="restart">重新打乱</button><button id="edit">换剧本</button></div>
+</section>
+<aside>这是文字对练。自己读出对白，再和原稿比。不录音，不自动打分。顺着练完可以打乱再试。串词就点“串词了”，下次只练错句，接对后自动移出。错句只留在本次页面，刷新后消失。<br><br>提示依据是对方角色、台词，以及你允许补回的括号内动作。区分中文常用标点之外的文字，不能判断意思或表演。碰到多人同时说话、成段独白或隐含动作，请先自行分段。只用有权使用的材料。</aside>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const example=el('scriptBox').value
+const clean=t=>t.normalize('NFKC').replace(/[\s。！？，、；：…“”‘’「」『』,.?!:;'"—]/gu,'').toLowerCase()
+const key=(...args)=>JSON.stringify(args.map(clean))
+function arrange(text,part,allow){
+ const raw=text.split(/\r?\n/),rows=[],problems=[]
+ if(!part||!clean(part)||!text.trim())return {items:[],problems:['请填写角色名和对白。'],missing:0}
+ raw.forEach((value,i)=>{
+  if(!value.trim())return
+  const r=value.trim().match(/^(?:[（(]([^（）()]*)[）)])?\s*([^:：｜|（）()]+)[:：]([^｜|]+)[｜|]([^:：｜|]+)[:：]([^｜|]+)$/u)
+  if(!r){problems.push('第 '+(i+1)+' 行请按原格式写一轮对白。');return}
+  const [action,who,cue,me,line]=r.slice(1).map(x=>(x||'').trim())
+  if(me!==part||who===me||![who,cue,me,line].every(x=>clean(x))){problems.push('第 '+(i+1)+' 行请核对角色和台词。');return}
+  rows.push({idx:i+1,action,who,cue,me,line,base:key(who,cue)})
+ })
+ if(problems.length)return {items:[],problems,missing:raw.filter(t=>t.trim()).length}
+ const groups=new Map(),full=new Map()
+ function group(map,k,r){if(!map.has(k))map.set(k,new Set());map.get(k).add(clean(r.line))}
+ for(const row of rows){group(groups,row.base,row);group(full,key(row.who,row.cue,row.action),row)}
+ const items=[],blocked=[]
+ for(const row of rows){
+  const diff=groups.get(row.base).size>1
+  const a=diff&&allow?row.action:''
+  if(diff&&(!clean(a)||full.get(key(row.who,row.cue,a)).size>1||clean(a).includes(clean(row.line)))){blocked.push(row.idx);continue}
+  items.push({...row,note:a})
+ }
+ const missing=blocked.length
+ if(missing)problems.push('第 '+blocked.join('、')+' 行'+(allow?'请回原稿核对动作。':'有不同接法。'))
+ return {items,missing,problems}
+}
+let deck=[],ids=[],missed=new Set(),indexNow=0,practice=false,seen=false,review=false,info
+function draw(){
+ const r=deck[ids[indexNow]],active=practice&&!!r
+ el('formArea').hidden=practice;el('desk').hidden=!practice
+ el('roundArea').hidden=!active;el('summary').hidden=!practice||active
+ el('result').textContent='能练 '+info.items.length+' 段　待核 '+info.missing+' 段'+(info.problems.length?'\n'+info.problems.join(' '):'')
+ el('start').disabled=el('random').disabled=!info.items.length
+ el('kind').textContent=review?'只练错句':'单人对词'
+ el('score').textContent='本轮 '+Math.min(indexNow+1,ids.length)+' / '+ids.length+'　待练 '+missed.size+' 段'
+ el('scene').textContent=active&&r.note?'（'+r.note+'）':''
+ el('speaker').textContent=active?r.who:''
+ el('cue').textContent=active?r.cue:''
+ el('myName').textContent=active?r.me+'　'+(seen?'原句':'轮到你了'):''
+ el('response').textContent=active?(seen?r.line:'先说出口，再对照。'):''
+ el('showLine').hidden=seen;el('judges').hidden=!seen
+ el('retry').disabled=!missed.size
+ el('summary').textContent=practice&&!active?(missed.size?'这一轮结束。还有 '+missed.size+' 段要重练。':'这一轮结束。没有标错的句子。'):''
+ return {count:deck.length,missing:info.missing,practice,review,active,seen,note:el('scene').textContent,cue:el('cue').textContent,word:el('response').textContent,misses:[...missed],ids:ids.slice(),indexNow}
+}
+function parse(){
+ info=arrange(el('scriptBox').value,el('part').value.trim(),el('allow').checked);deck=info.items
+ practice=false;ids=[];missed.clear();indexNow=0;seen=review=false;draw()
+}
+function play(mistakes=false,mix=false){
+ const list=mistakes?[...missed]:deck.map((x,i)=>i)
+ if(!list.length)return
+ if(mix)for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}
+ ids=list;indexNow=0;practice=true;review=mistakes;seen=false;draw()
+}
+function rate(pass){
+ if(!practice||!seen||indexNow>=ids.length)return
+ const i=ids[indexNow++];if(pass)missed.delete(i);else missed.add(i)
+ seen=false;draw()
+}
+el('scriptBox').oninput=el('part').oninput=el('allow').onchange=parse
+el('demo').onclick=()=>{el('part').value='阿禾';el('scriptBox').value=example;el('allow').checked=false;parse()}
+el('start').onclick=()=>play()
+el('random').onclick=el('restart').onclick=()=>play(false,true)
+el('showLine').onclick=()=>{if(practice&&indexNow<ids.length){seen=true;draw()}}
+el('right').onclick=()=>rate(true);el('miss').onclick=()=>rate(false)
+el('retry').onclick=()=>play(true);el('edit').onclick=()=>{practice=false;seen=false;draw()}
+parse()
+</script></html>
