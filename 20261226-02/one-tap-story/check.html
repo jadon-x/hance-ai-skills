@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雨夜末班车 · 一键小游戏</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fbf7ee;color:#23383b;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}main{max-width:460px;margin:auto;padding:11px 12px 15px}header,nav,.end{display:flex;align-items:center;gap:6px}header{justify-content:space-between;padding:0 1px 9px}strong{font-size:22px;letter-spacing:.7px}small{font-weight:550;font-size:12px;color:#536b70}button{cursor:pointer;appearance:none;flex:1;border:1px solid #bec5c0;color:inherit;line-height:1.1;font-family:inherit;font-size:15px;font-weight:600;min-height:36px;padding:6px 1px;background:#fffaf1;border-radius:9px;touch-action:manipulation}button:active{transform:translateY(1px)}button:focus-visible{outline:3px solid #358592;outline-offset:1px}button[aria-pressed=true]{background:#255052;color:#fff;border-color:#255052}canvas{display:block;width:100%;height:auto;cursor:pointer;border-radius:15px;margin:10px 0 8px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#info{font-size:16px;text-align:center;font-weight:650;min-height:24px;line-height:1.45}#action{font-size:18px;font-weight:700;display:block;width:100%;margin-top:7px;background:#963b29;color:#fff;border:0;border-radius:12px;min-height:46px}#action:disabled{background:#5a6e69;cursor:default}.end{margin-top:12px;justify-content:space-between}.end button{font-weight:550;color:#425a5b;font-size:14px;background:transparent}p{font-size:14px;line-height:1.55}details{margin-top:12px;font-size:14px}summary{cursor:pointer}
+@media (max-width:364px){main{padding:9px 8px}#info{font-size:14px}strong{font-size:19px}button{font-size:14px}.end button{font-size:12px}}
+#outcome h3{margin:13px 0 2px;font-size:16px}#outcome h3 span{float:right;font-weight:600;color:#a73826}#outcome canvas{margin:5px 0 0;cursor:default}body.compare #game,body.compare #action,body.compare nav{display:none}body.compare #info{margin-top:9px;font-size:14px}</style>
+<main><header><strong id="title">雨夜末班车</strong><small id="chip">韩策 · 一键试玩</small></header>
+<nav aria-label="切换玩法"><button id="draft">第一稿</button><button id="bus">车门对线</button><button id="boat">换成渡船</button></nav>
+<canvas width="840" height="720" aria-label="点击出发，再点一下停车。把门上的白色箭头停在黄色站台线里。" id="game">请打开支持画布的浏览器。</canvas>
+<div id="outcome" hidden></div><div id="info" aria-live="polite"></div>
+<button id="action"></button>
+<div class="end" aria-label="按指定时刻回放"><small>定时回放</small><button id="early">1.55 秒</button><button id="hit">1.85 秒</button><button id="late">2.25 秒</button><button id="far">2.65 秒</button></div>
+<button id="compare" style="width:100%;margin-top:9px">同一时刻，换个玩法看结果</button><details><summary>玩法和复查方法</summary>
+<p>点出发，再点画面或下方按钮。第一稿只看车身是否经过兔子。新版看白箭头停下时是否落在黄线内。下雨天别忘了留出滑行距离。切换玩法会重新开始。</p>
+<p>回放从出发开始计时，到所选秒数自动按一次，用来核对结果。第一稿的成功只代表满足旧规则。渡船滑得更远。没有计时器之外的随机判定，不保存成绩。网页只供试玩。</p></details>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),c=el('game'),ctx=c.getContext('2d');
+const clip=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),pi=Math.PI;
+const modes={
+ draft:{name:'雨夜末班车',start:21,goal:273,v:112,brake:0,tol:18,left:-164,right:43},
+ bus:{name:'雨夜末班车',start:21,goal:273,v:112,brake:.8,tol:18,left:-164,right:43},
+ boat:{name:'暮色渡口',start:21,goal:273,v:112,brake:1.4,tol:18,left:-150,right:66}
+};
+let mode="bus",state="idle",cfg=modes.bus,sea=false,origin=0,press=Infinity,last=0,pausedAt=null,manual=false,demo=false,snapshot=null;
+const R=(x,y,w,h,r,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()};
+const E=(x,y,w,h,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,2*pi);ctx.fill()};
+const L=(pts,col,w=1,close=false)=>{ctx.beginPath();ctx.moveTo(...pts[0]);for(let p of pts.slice(1))ctx.lineTo(...p);if(close){ctx.closePath();ctx.fillStyle=col;ctx.fill()}else{ctx.lineWidth=w;ctx.strokeStyle=col;ctx.stroke()}};
+const F=(pts,col)=>L(pts,col,1,true);
+function word(s,x,y,f,color,b=700){ctx.textAlign='center';ctx.fillStyle=color;ctx.font=b+' '+f+'px -apple-system,"PingFang SC",sans-serif';ctx.fillText(s,x,y)}
+const G=(a,b,...stops)=>{let g=ctx.createLinearGradient(0,a,0,b);stops.forEach((x,i)=>g.addColorStop(i/(stops.length-1),x));return g};
+function glow(x,y,r,color){let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'rgba(255,194,102,0)');E(x,y,r,r,g)}
+function base(t){
+ R(0,0,420,360,0,sea?G(0,245,'#8c6559','#f59268','#ffd78d','#efb55a'):G(0,238,'#345467','#84949c','#ffc694'));
+ E(328,88,sea?34:22,sea?34:22,sea?'#fff0ae':'#fae2b2');glow(328,86,74,'#ffe6a23b');
+ for(let j=0;j<9;j++){let x=(j*137+t*(1+j%2))%530-60;E(x,66+j%4*12,41+7*j%20,3+j%3,'#ffe2bf37')}
+ for(let j=0;j<12;j++){let h=21+j*42%65,x=j*39-9;R(x,165-h,37,h+20,3,sea?'#aa685b':'#526b77');if(!sea)for(let z=0;z<8;z++)R(x+4+z%3*10,169-h+Math.floor(z/3)*11,5,6,1,(j+z)%4?'#74909a':'#f7cb86')}
+ if(sea){
+ F([[0,118],[54,100],[110,128],[186,156],[270,150],[420,155],[420,203],[0,203]],'#735969');F([[203,172],[268,148],[306,154],[380,130],[420,141],[420,199],[203,189]],'#534b59');
+ F([[336,150],[347,70],[368,70],[379,150]],'#fff0ca');R(344,82,27,14,1,'#cf5033');R(340,114,34,14,1,'#cf5033');R(341,52,32,21,4,'#294550');R(347,54,20,13,1,'#ffde83');F([[336,51],[357,35],[378,51]],'#9b4130');glow(358,60,42,'#ffde83c2');
+ R(0,170,420,190,0,G(165,360,'#75a39c','#226270','#16404d'));
+ for(let i=0;i<93;i++){let x=((i*137+t*4)%500)-60,y=176+i*59%184;R(x,y,8+i*13%52,1+(i%4)/2,1,Math.abs(x-292)<45?'#ffbc7387':'#bcd8c645')}
+ for(let i=0;i<3;i++){let x=(100+35*i+t*7)%470,y=73-i%2*17;L([[x-9,y],[x,y+4+2*Math.sin(t*4+i)],[x+9,y]],'#573c3c',2)}
+ }else{
+ R(0,157,420,71,0,'#345456');R(0,111,157,108,0,'#5b4039');R(0,126,150,66,0,'#b57643');
+ for(let i=0;i<5;i++){R(i*31,133,27,53,1,G(133,188,'#ffd27a','#ffa554','#965938'));R(i*31,158,27,3,0,'#704634')}
+ R(0,92,161,33,2,'#315456');R(0,99,157,21,1,'#fff3c7');word('花 野 面 包 店',76,115,15,'#744131');
+ F([[0,123],[152,123],[165,139],[0,139]],'#cf5535');for(let k=0;k<8;k++)R(k*22-5,125,9,15,1,'#ffdfb0');
+ for(let i=0;i<2;i++){let x=390-i*200;R(x-3,61,6,161,2,'#263e47');R(x-22,58,29,4,1,'#263e47');R(x-26,62,18,8,3,'#ffce72');glow(x-18,67,45,'#ffb762b0')}
+ ctx.strokeStyle='#28404b';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-5,54);ctx.quadraticCurveTo(130,90,188,58);ctx.quadraticCurveTo(302,87,392,57);ctx.lineTo(422,63);ctx.stroke();
+ for(let j=0;j<8;j++){let x=163+j*9;E(x,176+Math.sin(j*9)*15,19,23,'#355453');E(x,173+Math.sin(j*9)*15,15,17,'#51745b')}
+ R(0,216,420,144,0,G(219,339,'#425358','#314449','#304151'));
+ for(let i=0;i<61;i++){let x=(i*63.37)%426,y=220+(i*43.13)%95;R(x,y,6+3*(i%10),1+1.3*(i%3),1,x<146?'#fcbd6850':'#91bcb02e')}
+ for(let i=0;i<6;i++)R(i*88-45,267,47,4,1,'#ffe4be9a');
+ }
+}
+function dock(t){
+ const h=cfg.goal;
+ if(sea){R(0,295,420,65,0,'#8d5434');for(let j=0;j<26;j++){R(j*18-4,295,16,65,1,j%2?'#ac7650':'#bd895a');R(j*18+2,306,2,2,1,'#5f4026')}R(0,291,420,5,0,'#ffcb85')}
+ else{R(0,292,420,68,0,'#947e70');R(0,292,420,5,0,'#e3c790');for(let i=0;i<11;i++){R(i*43-23,301,40,19,1,'#b2a599');R(i*43-4,323,40,18,1,'#ac998b');R(i*43-23,344,40,16,1,'#a49287')}}
+ R(h-18,255,36,88,4,'#ffe26555');R(h-20,249,40,9,3,'#ffda36');R(h-20,245,4,18,1,'#fff58c');R(h+16,245,4,18,1,'#fff58c');
+ R(366,268,5,67,3,'#354347');R(342,268,53,54,7,'#274743');R(345,271,47,48,4,'#ffedc6');word(sea?'港口':'末班',368,291,15,'#334c48');word(sea?'02':'08',368,312,17,'#a83f2d');
+ E(368,336,13,4,'#26394477')
+}
+function bunny(x,y,s,umbrella,t){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.lineJoin="round";let fur="#fff0d4",ink="#452f29";
+ E(0,0,18,3,'#24352e59');E(-6,-2,6,4,fur);E(6,-2,6,4,fur);
+ R(-13,-28,26,24,7,sea?'#367473':'#e09432');R(-10,-22,20,5,2,'#ffdf76');
+ E(-8,-51,4.8,13,fur);E(5,-51,4.7,14,fur);E(-8,-51,2,9,'#f6b097');E(5,-51,2,9,'#f6b097');
+ E(0,-34,19,16,fur);for(let i of [-7,7]){E(i,-35,1.9,Math.sin(t*3)>.97?.65:2.9,ink);E(i*1.65,-30,3.5,2,'#eea48d')}
+ E(0,-31,2,1.4,ink);L([[-3,-28],[0,-27],[3,-28]],ink,1.15);
+ if(umbrella){
+ L([[15,-9],[15,-83]],'#562b24',2);E(14,-16,4,5,fur);
+ ctx.beginPath();ctx.moveTo(-32,-58);ctx.bezierCurveTo(-25,-94,34,-99,43,-58);ctx.closePath();ctx.fillStyle='#d93723';ctx.fill();
+ ctx.beginPath();ctx.moveTo(-13,-58);ctx.quadraticCurveTo(3,-111,23,-58);ctx.fillStyle='#ff6640';ctx.fill();R(-32,-60,76,4,2,'#a82722');E(5,-85,2.5,3.5,'#d13221');
+ }ctx.restore()
+}
+function vehicle(x,t,open,rolling){
+ ctx.save();ctx.translate(x,sea?1.6*Math.sin(t*3):0);
+ if(!sea){
+ E(-61,248,116,9,'#152d33ac');R(-162,130,206,113,21,'#192f36');R(-160,132,201,104,18,'#f8ca62');
+ R(-151,128,177,9,4,'#eedfae');R(-160,139,202,64,12,'#fff0c6');
+ R(-160,196,202,38,7,'#eba537');R(-160,225,202,6,1,'#d56436');R(-164,233,207,8,4,'#ffe6ac');
+ R(-145,141,81,12,3,'#173840');word('08  ·  白 兔 町',-104,151,10,'#ffd278');
+ R(-160,213,5,10,2,'#e82c22');R(33,204,10,11,2,'#fff5cb');glow(43,213,24,'#ffc155c4');
+ F([[43,208],[113,248],[43,218]],'#ffe79630');R(33,229,12,7,3,'#173840');
+ for(let i of [-126,-44]){E(i,236,17,17,'#162a33');E(i,236,10,10,'#c4c6bd');E(i,236,6,6,'#4c6571');ctx.save();ctx.translate(i,236);ctx.rotate(x/17);R(-1,-8,2,16,1,'#263f43');ctx.restore();if(rolling){for(let j=1;j<6;j++)E(i-17-j*4,248-Math.abs(Math.cos(t*8+j))*10,1.9,1.3,'#e3efebb3')}}
+ for(let j=0;j<3;j++){let z=-152+j*42;R(z,157,38,35,4,'#21444d');R(z+2,159,34,30,2,G(159,189,'#36727a','#95a583'));F([[z+4,159],[z+14,159],[z+30,188],[z+22,188]],'#d7faff4d');R(z+2,160,33,3,0,'#ffdaa9');if(j===1){E(z+22,182,9,10,'#31464b');E(z+26,177,6,7,'#ffd5a4');E(z+22,175,7,6,'#503633')}}
+ R(24,151,15,43,5,'#22434b');R(25,155,11,19,2,'#538b8b');R(39,164,6,15,2,'#182e35');
+ word('小 雨 巴 士',-91,214,12,'#87482c');
+ }else{
+ E(-47,256,122,9,'#caf1da55');
+ F([[-154,212],[66,212],[40,244],[25,252],[-137,252]],'#224453');
+ F([[-154,209],[66,209],[57,221],[-149,221]],'#fff1c6');
+ R(-131,151,152,60,3,'#ffdb93');R(-138,144,168,9,3,'#b83c25');R(-92,111,15,32,2,'#3d4547');R(-93,119,17,10,2,'#fdbe7b');
+ for(let i=0;i<3;i++)R(-123+i*33,161,26,28,5,'#337579');
+ for(let i=0;i<9;i++)E(32-23*i,253+Math.sin(t*4+i)*2,14,3,'#c2e7c7a8');word('海 风 号',-86,243,15,'#fff3ca');E(37,231,13,13,'#f78854');E(37,231,7,7,'#274554')
+ }
+ R(-22,148,44,90,5,'#14323c');R(-18,151,36,84,3,'#ffe3a0');
+ for(let side of [-1,1]){let w=18*(1-open);if(w>.1){ctx.save();ctx.translate(side*18,152);ctx.scale(-side*w/18,1);R(0,0,17,84,1,'#286565');R(2,5,13,50,2,'#8bb5ae');R(3,6,11,7,1,'#cee2c9');R(2,60,13,18,2,'#428784');ctx.restore()}}
+ R(-22,235,44,6,1,'#152d36');F([[-11,217],[11,217],[0,232]],'#fffcdf');R(-4,209,8,10,1,'#fffce6');
+ if(!open){F([[-7,236],[7,236],[0,246]],'#fff7de')}
+ ctx.restore()
+}
+function result(t,at=press){
+ const d=cfg,limit=(494-d.start)/d.v,miss=at>=limit&&t>=limit,hit=at<=t&&at<limit,b=d.brake;
+ const u=hit?(b===0?1:clip((t-at)/b)):0;
+ let x=d.start+d.v*(hit?at+b*(u-.5*u*u):Math.min(t,limit));
+ const stopped=hit&&u>=1,err=x-d.goal,over=(err+d.left<=0&&err+d.right>=0);
+ const ok=stopped&&(mode==='draft'?over:Math.abs(err)<=d.tol);
+ return {x,hit,err,over,ok,phase:miss?'miss':stopped?(ok?'win':err<0?'early':'late'):hit?'brake':'go',age:stopped?t-at-b:0};
+}
+function paint(t,s){
+ const h=cfg.goal,x=state==="idle"?162:s.x;ctx.setTransform(2,0,0,2,0,0);ctx.lineJoin="round";ctx.lineCap="round";
+ base(t);
+ if(!sea){for(let n=0;n<117;n++){let y=(n*57+t*(280+n%3*49))%391-14,X=(n*137-y*.22+490)%457;L([[X,y],[X-2,y+10]],'#e6f6fd52',n%2?1:.7)}}
+ let boarded=s.ok&&mode!=='draft',o=boarded?clip(s.age*3.6):0;
+ vehicle(x,t,o,s.phase==='go'&&state!=='idle');dock(t);
+ let k=boarded?clip((s.age-.22)*1.6):0;
+ if(!sea)for(let j=0;j<11;j++){let b=(t*1.25+.31*j)%1,X=(j*101)%435,Y=270+j*17%40;ctx.strokeStyle='rgba(242,240,220,'+(1-b)*.6+')';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(X,Y,b*11,b*2.3,0,0,pi*2);ctx.stroke()}
+ if(s.hit&&mode!=='draft'&&!s.ok&&s.phase!=='brake'&&x>29&&x<391){
+  const dir=x>h?1:-1;
+  L([[h,251],[x,251]],'#ff8b5e',3);E(x,251,3.7,3.7,'#ffe2ad');E(h,251,3.7,3.7,'#ffd668')
+ }
+ bunny(h+(x-h)*k,341-110*k-11*Math.abs(Math.sin(k*pi*2)),1-k*.35,!sea&&k<.17,t);
+ if(boarded&&k>.95){
+ for(let j=0;j<10;j++){let a=j*.628+t*.7,cj=29+4*Math.sin(4*t+j);R(x+Math.cos(a)*cj,207+Math.sin(a)*cj,4,4,1,j%2?'#ffe27b':'#ff8c70')}}
+ let status={go:state==='idle'?'等你出发':sea?'渡船靠岸中':'末班车进站了',brake:sea?'船还在滑…':'正在刹车…',early:'停早了',late:'开过头了',win:mode==='draft'?'第一稿判成功':sea?'上船啦！':'上车啦！',miss:'错过这一趟了'}[s.phase];
+ let tone=s.phase==='win'?'#25604f':s.phase==='early'||s.phase==='late'?'#993e29':'#172d36e8';
+ R(12,12,194,37,18,tone);word(status,109,37,19,'#fff9df');
+ if(demo){R(264,12,144,34,16,"#253844e9");word("回放 · "+press.toFixed(2)+" 秒按",336,35,15,"#fff8e0")}
+}
+function render(t){
+ last=t;const s=result(t),finished=['early','late','win','miss'].includes(s.phase);if(finished)state='done';
+ let r=mode==='draft'?'车身停在兔子面前就赢':'白箭头停在黄线里，接走小兔子';
+ if(s.phase==='brake')r='看白箭头，还会往前滑一段';
+ if(s.phase==='miss')r='没赶上，点一下再试';
+ if(s.phase==='early')r='还差一点，下次晚点按';
+ if(s.phase==='late')r='滑过头了，下次早点按';
+ if(s.ok)r=mode==='draft'?(Math.abs(s.err)>cfg.tol?'车身到了，车门却没对上':'车身在站内，判定成功'):sea?'这趟船赶上了！':'接到小兔子了！';
+ const action=el('action');let label=state==='idle'?'点一下出发':finished?'再来一局':s.hit?'等它停稳':sea?'点一下靠岸':'点一下刹车';
+ if(el('info').textContent!==r)el('info').textContent=r;
+ if(action.textContent!==label)action.textContent=label;
+ action.disabled=!finished&&(s.hit||demo);
+ paint(t,s);snapshot={mode,phase:state==='idle'?'idle':s.phase,ok:s.ok,at:Number.isFinite(press)?press:null,door:state==="idle"?null:s.x,err:state==="idle"?null:s.err,age:s.age,info:r,btn:label,manual,demo};
+ return snapshot
+}
+function select(m){
+ if(!Object.prototype.hasOwnProperty.call(modes,m))throw Error('不支持的场景');
+ cfg=modes[m];if(![cfg.v,cfg.goal,cfg.start,cfg.brake,cfg.tol].every(Number.isFinite)||cfg.v<=0||cfg.v>800||cfg.brake<0||cfg.brake>2||cfg.tol<1||cfg.goal<=cfg.start||cfg.goal>=420||cfg.goal-cfg.start<cfg.v*cfg.brake/2)throw Error('请检查速度、目标和刹车时间');
+ mode=m;sea=m==='boat';el('title').textContent=cfg.name;state='idle';press=Infinity;demo=false;pausedAt=null;
+ for(let key of Object.keys(modes))el(key).setAttribute('aria-pressed',String(key===mode));return render(0)
+}
+function start(at=Infinity){
+ state='moving';origin=performance.now();pausedAt=null;press=at;demo=Number.isFinite(at);render(0)
+}
+function act(){
+ if(state==='idle'||state==='done'){start();return}
+ if(demo||Number.isFinite(press)||pair)return;
+ const t=(performance.now()-origin)/1000;
+ if(t<.12)return;
+ press=t;render(t)
+}
+function replay(m,at,t){
+ if(!Number.isFinite(at)||at<0||!Number.isFinite(t)||t<0)throw Error("仅支持非负时间");
+ manual=true;select(m);start(at);return render(t)
+}
+function showcase(sec){
+ manual=false;start(sec);
+}
+function animate(ts){
+ if(!manual&&!document.hidden&&state!=='idle'&&pausedAt==null&&(state!=='done'||(snapshot.ok&&snapshot.age<1.5)))render(Math.max(last,(ts-origin)/1000));
+ requestAnimationFrame(animate)
+}
+let pair=false;
+function paired(at){
+ manual=true;pair=true;document.body.classList.add("compare");const out=el("outcome");out.hidden=false;out.replaceChildren();
+ const both=at===2.65?["draft","bus"]:["bus","boat"],captures=[];
+ for(let m of both){
+  let h=document.createElement('h3'),val=document.createElement('span');
+  const z=replay(m,at,at+3);captures.push(z);
+  h.textContent={bus:'车门对线',draft:'第一稿 · 看车身',boat:'换成渡船'}[m];val.textContent={early:'太早',late:'开过了',win:m==='draft'?'判赢了':'接到了',brake:'减速中',miss:'错过了'}[z.phase];
+  h.append(val);
+  let pic=document.createElement("canvas");pic.width=840;pic.height=532;
+  pic.getContext('2d').drawImage(c,0,180,840,532,0,0,840,532);out.append(h,pic)
+ }
+ el("title").textContent="同一时刻按下";el("chip").textContent="实测回放 · "+at.toFixed(2)+" 秒";el("info").textContent=at===2.65&&captures[0].ok&&Math.abs(captures[0].err)>modes.draft.tol&&!captures[1].ok?'两次门都没对上，第一稿却判赢了':captures[0].mode==='bus'&&captures[0].ok&&captures[1].phase==='late'?'公交接到了，渡船却滑过头':'看门停稳时，白箭头有没有对准黄线';
+ el("compare").textContent="回去自己玩";
+ snapshot={mode:"compare",at,captures};return snapshot
+}
+el("compare").onclick=()=>{if(!pair)return paired(2.65);pair=false;manual=false;document.body.classList.remove("compare");el('outcome').hidden=true;el("chip").textContent="韩策 · 一键试玩";el("compare").textContent="同一时刻，换个玩法看结果";select('bus')};
+for(let k of Object.keys(modes))el(k).onclick=()=>{manual=false;select(k)};
+for(let [k,d] of [['early',1.55],['hit',1.85],['late',2.25],['far',2.65]])el(k).onclick=()=>pair?paired(d):showcase(d);
+c.onclick=el('action').onclick=act;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pausedAt=performance.now();else if(pausedAt!==null){origin+=performance.now()-pausedAt;pausedAt=null}});
+const work=()=>snapshot;
+select('bus');window.loaded=true;requestAnimationFrame(animate);
+</script></html>
