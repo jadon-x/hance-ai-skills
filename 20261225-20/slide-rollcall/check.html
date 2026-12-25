@@ -1,0 +1,145 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>发够张数，页码就齐了吗？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f2ef;font:16px/1.45 -apple-system,"PingFang SC",sans-serif;color:#222722}
+main{max-width:620px;margin:auto;padding:11px 15px 14px;background:#fff;overflow-wrap:anywhere}
+header,nav,footer,.line{display:flex;flex-wrap:wrap;align-items:center;gap:6px}header{justify-content:space-between;border-bottom:1px solid #c8c5bc;padding-bottom:8px}
+button,a,.file{appearance:none;cursor:pointer;background:white;border:1px solid #d5d3cd;border-radius:6px;text-decoration:none;color:inherit;font:inherit;font-size:15px;padding:5px 9px}
+button:disabled{opacity:.45}button:hover,a:hover{border-color:#28231e}
+strong,#alarm,.ink{color:#973f21}.dark{color:#fff;background:#282723;border-color:#282723}
+h2{font-size:22px;line-height:1.28;margin:11px 0 6px}small{font-size:14px;color:#635f59;display:block;line-height:1.4;margin:5px 0}
+#digits{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:7px 0}
+#digits button{padding:3px 0;color:#343433;border-radius:4px;font-size:17px;font-variant-numeric:tabular-nums}
+#digits button.bad{background:#fff0e3;color:#893718;border-color:#e1a991;font-weight:650}
+#digits button.here{box-shadow:0 0 0 2px #2a2722 inset}
+#digits em{display:block;font:12px/1.25 -apple-system;color:#666}
+#compare{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:5px}
+figure{margin:0;min-width:0}figcaption{font-size:14px;margin:2px 0}canvas{display:block;width:100%;border:1px solid #d7d4cd}
+#compare canvas{height:auto}#detail{font-size:17px;font-weight:550;margin:7px 0 9px}
+#stage{font-size:13px;color:#555}textarea{width:100%;height:78px;font:17px/1.35 -apple-system,sans-serif;padding:8px;border:1px solid #b6b0a6;resize:vertical}
+input[type=number]{width:55px;font:inherit;border:1px solid #bab7b0;border-radius:4px;text-align:center;padding:2px}
+input[type=range]{accent-color:#942e17;width:130px}
+#sheet{width:100%;max-height:216px;object-fit:contain;margin:6px auto;background:#f6f5f2}
+#large{max-height:65vh;object-fit:contain}#prompt{font-size:15px;height:127px}
+#alarm:empty{display:none}#alarm{margin:6px 0;font-weight:600}
+#rows nav{padding:8px 0;border-bottom:1px solid #ddd}#rows span{flex:1;min-width:130px}
+#rows a,#rows button{padding:2px 6px}#rows a{font-size:14px}
+#compare figure{cursor:zoom-in}
+[hidden]{display:none!important}@media(max-width:415px){main{padding:10px}h2{font-size:20px}button,a,.file{font-size:14px;padding:5px 6px}#digits button{font-size:16px}#stage{font-size:12px}#digits{gap:3px}}
+</style><main>
+<header><b>图集点名</b><nav><label class="file">选图片<input type=file multiple hidden id="files" accept=".jpg,.jpeg,.webp,.png"></label><button id="reset" onclick="demo(0)">重看示例</button><button onclick="mode('help')">说明</button></nav></header>
+<div id="alarm" role="alert"></div>
+<section id="audit">
+<h2 id="headline"></h2><div class="line"><span id="stage"></span></div>
+<div id="digits"></div>
+<div id="compare"><figure onclick="zoom(0)"><figcaption id="cl"></figcaption><canvas id="left" width="580" height="243"></canvas></figure><figure onclick="zoom(1)"><figcaption id="cr"></figcaption><canvas id="right" width="580" height="243"></canvas></figure></div>
+<div id="detail"></div>
+<footer><button id="go" class="dark" onclick="build()">拼页码</button><button onclick="entry()">改读数</button><button id="fix" onclick="patch()">补页演示</button><button id="list" onclick="listing()">检查顺序</button></footer>
+<small id="hint"></small></section>
+<section id="make" hidden>
+<h2>拼出每张图印页码的地方</h2>
+<div class="line">预计 <input type="number" id="total" value="20" min="1" max="30"> 页　上下移 <input id="offset" type="range" min="0" max="100" value="0"><span id="pct"></span></div>
+<canvas id="sheet"></canvas>
+<nav><a id="save" download="页码拼图.png">存拼图</a><button onclick="instructions()">复制问法</button><button id="paste" class="dark" onclick="entry()">贴回答案</button><button onclick="home()">返回</button></nav>
+<small>每格上方是位置。先放大检查能否看清页码，只把有权分享的拼图和问法一起发给看得懂图片的 AI。</small></section>
+<section id="guide" hidden><h2>把拼图和这句话一起给 AI</h2><textarea id="prompt" readonly></textarea><nav><button onclick="pick()">全选后复制</button><button onclick="entry()">贴回答案</button><button onclick="mode('make')">返回</button></nav></section>
+<section id="enter" hidden><h2 id="pasteTitle"></h2><small>按原位置一张一个数，用空格分开。看不清写 ?。只填读到的页码，别排序或补数。</small><textarea id="nums" placeholder="例如 1 2 2 4"></textarea><nav><button class="dark" id="run" onclick="check()">核对</button><button onclick="home()">取消</button></nav></section>
+<section id="filesView" hidden><h2 id="lt"></h2><small>以这里的顺序为准。点「看图」可看整幅。移除只影响本次检查，改动后要重新核对。</small><nav><label class="file">追加图片<input type=file multiple hidden id="append" accept=".jpg,.jpeg,.png,.webp"></label><button class="dark" onclick="build()">重新拼页码</button><button onclick="home()">返回</button></nav><div id="rows"></div></section>
+<section id="big" hidden><h2 id="bn"></h2><canvas id="large"></canvas><nav><button onclick="mode(last)">返回</button></nav></section>
+<section id="help" hidden><h2>只核图内页码</h2><p>选按顺序导出的图片，先在「检查顺序」核文件名。输入正文总页数，不算无编号封面。点「拼页码」，上下移到看得清编号和标题的位置，存拼图，随问法发给 AI。页面本身不联网。</p><p>也可自己读图填数字。字小、位置不统一时分开看，回单张核准后点「改读数」。编号冲突不证明内容重复。若同一页分上下两张或跨章节重编号，请分开查。没有目录就不知道缺页的标题。</p><p>用「检查顺序」移除确证的重图，追加漏页，重新检查。编号齐全后可以按读数排预览，导出命名后的副本。上传前再查实际顺序。换图、刷新或关页会丢弃本页进度，原文件不动。</p><nav><button onclick="different()">四张反例</button><button onclick="home()">返回</button></nav><small>反例会替换当前批次。目录应为选主角、找背景、找光源、锁曝光。</small></section>
+</main>
+<script>
+const el=id=>document.getElementById(id),say=(id,s)=>el(id).textContent=s;
+const names=['选主角','找背景','找光源','锁曝光','找水平','拍全景','拍细节','留空镜','收环境声','录旁白','收设备','备份','挑镜头','排顺序','粗剪','听对白','加字幕','查错字','看小屏','导出'];
+const feed=[1,2,3,4,5,6,6,8,9,10,11,12,12,13,14,15,16,16,17,18];
+let pack=[],values=[],phase=0,active=6,last='audit',pair=[],loadedUrls=[],busy=false,stamp=0;
+const pad=n=>String(n).padStart(2,'0');
+function mode(k){say('alarm','');for(let a of document.querySelectorAll('main>section'))a.hidden=a.id!==k;last=k}
+function card(n,override){
+ let c=document.createElement('canvas');c.width=620;c.height=760;let g=c.getContext('2d');
+ g.fillStyle='#f7f2e8';g.fillRect(0,0,620,760);g.fillStyle='#252921';g.font='bold 28px sans-serif';g.fillText('手机拍片练习',30,51);g.fillStyle='#913b25';g.font='bold 44px sans-serif';g.fillText('第 '+pad(n)+' 页',411,58);
+ g.fillStyle='#23241f';g.font='bold 58px sans-serif';g.fillText(override||names[n-1],30,143);
+ g.fillStyle='#c9d3c9';g.fillRect(30,185,560,465);g.fillStyle='#faf0d2';g.beginPath();g.arc(138+n*13,300,52,0,Math.PI*2);g.fill();
+ g.fillStyle='#67827c';g.beginPath();g.moveTo(30,540);g.lineTo(100+n*9,365);g.lineTo(360,541);g.lineTo(462,424);g.lineTo(590,514);g.lineTo(590,650);g.lineTo(30,650);g.fill();g.fillStyle='#252921';g.font='29px sans-serif';g.fillText('练习稿　/　拍一条傍晚的街景',30,712);
+ return {pic:c,name:'练习-'+pad(n)+'.png',ext:'png'}
+}
+function different(){if(busy)return;cleanup();pack=[1,2,3,4].map(n=>card(n,n===3?'找背景':''));values=['1','2','3','4'];phase=3;active=2;el('total').value=4;el('offset').value=0;stamp++;home()}
+function cleanup(){for(let u of loadedUrls)URL.revokeObjectURL(u);loadedUrls=[]}
+function demo(n){
+ if(busy)return;cleanup();phase=n;let a=n===0?feed.slice():[1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,7,19,20];
+ pack=a.map(i=>card(i));values=a.map(String);el('total').value=20;el('offset').value=0;active=6;stamp++;home()
+}
+function summary(){
+ let num=Number(el('total').value),ids=Array.from({length:num},(_,i)=>i+1),v=values.map(Number);
+ let count=n=>v.filter(t=>t===n).length;
+ let missing=ids.filter(x=>!count(x)),dups=ids.filter(x=>count(x)>1),unknown=values.filter(x=>x==='?').length;
+ let full=!!values.length&&!missing.length&&!dups.length&&!unknown&&values.length===num;
+ let wrong=v.findIndex((x,i)=>x!==i+1);
+ return {num,missing,dups,unknown,full,wrong,ordered:full&&wrong===-1}
+}
+function region(pic){
+ let w=pic.naturalWidth||pic.width,h=pic.naturalHeight||pic.height,dh=Math.min(h,Math.round(w*243/580)),y=Math.round((h-dh)*Number(el('offset').value)/100);
+ return [0,y,w,dh]
+}
+function panel(id,item){let c=el(id),g=c.getContext('2d'),a=region(item.pic);g.fillStyle='#faf8f3';g.fillRect(0,0,580,243);let h=a[3]*580/a[2];g.drawImage(item.pic,...a,0,(243-h)/2,580,h)}
+function home(){
+ mode('audit');const s=summary(),checked=values.length===pack.length&&pack.length>0,miss=s.missing.join('、'),dup=s.dups.join('、');
+ active=Math.min(pack.length-1,Math.max(0,active));
+ say('headline',!checked?'选了 '+pack.length+' 张，先看图上写的页码':s.unknown?'有 '+s.unknown+' 张没读清，先回看原图':s.ordered?'第 1 到 '+s.num+' 页，顺序也对了':s.full?'页码全了，第 '+(s.wrong+1)+' 张却放错了':miss?'有 '+pack.length+' 张，缺第 '+miss+' 页':'页码有重复，先看原图');
+ say('stage',(phase<0?'本机图片':'自写示例')+'　上行是第几张，下面是图上印的页码');
+ let grid=el('digits');grid.replaceChildren();
+ pack.forEach((a,i)=>{let n=values[i],b=document.createElement('button'),e=document.createElement('em');e.textContent=i+1;b.append(e,n&&n!=='?'?pad(+n):n||'·');b.id='b'+i;b.className=(n&&(s.dups.includes(+n)||n==='?'||s.full&&i+1!==+n)?'bad ':'')+(i===active?'here':'');b.onclick=()=>{active=i;home()};grid.append(b)});
+ let same=checked&&s.dups.includes(+values[active])?values.findIndex((t,i)=>i!==active&&+t===+values[active]):-1;
+ pair=same>=0?[Math.min(same,active),Math.max(same,active)]:active>0?[active-1,active]:[0,Math.min(1,pack.length-1)];
+ pair.forEach((n,i)=>{say(i?'cr':'cl','第 '+(n+1)+' 张'+(checked?'　读到 '+(values[n]==='?'?'?':pad(+values[n])):''));panel(i?'right':'left',pack[n])});
+ say('detail',!checked?'先检查选图顺序，再把拼图交给 AI。':s.unknown?'这些位置需要重看　'+values.map((a,i)=>a==='?'?i+1:0).filter(Boolean).join('、'):dup?'重复的页码　'+dup:s.full&&!s.ordered?'第 '+(s.wrong+1)+' 张读到了第 '+values[s.wrong]+' 页。':s.ordered?'编号连续。还要对照目录，看内容。':'请按目录补齐缺页。');
+ el('fix').hidden=!(phase===0&&values.join(' ')==feed.join(' ')||s.full&&!s.ordered);
+ say('fix',s.full?'按页码排':'补页演示');
+ say('hint',phase===3?'按目录，第三页应当是「找光源」。先找原稿，别删图。':phase===0?'点数字对照两张原图。补页演示用预备好的练习图。':s.ordered?'点「检查顺序」可逐张另存，不覆盖原文件。':'点数字看原图。「检查顺序」可移除或追加。')
+}
+function patch(){
+ let s=summary();if(s.full&&!s.ordered){let order=pack.map((a,i)=>[a,values[i]]).sort((a,b)=>+a[1]- +b[1]);pack=order.map(x=>x[0]);values=order.map(x=>x[1]);active=s.wrong;phase=phase===1?2:-1;stamp++;home()}
+ else if(phase===0)demo(1)
+}
+function instructions(){mode('guide');el('prompt').value='图上方的 # 是文件位置。请按从左到右、从上到下的顺序，只抄每张图里面印的页码。保留重复，不推断缺号。看不清填 ?。一共 '+pack.length+' 张。只用空格分隔数字或问号。'}
+function pick(){el('prompt').focus();el('prompt').select()}
+function build(){
+ if(!pack.length)return;
+ mode('make');let c=el('sheet'),cols=Math.min(4,pack.length);c.width=cols*470;c.height=Math.ceil(pack.length/cols)*240;
+ let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+ pack.forEach(({pic},i)=>{let x=i%cols*470,y=Math.floor(i/cols)*240;g.fillStyle='#343434';g.fillRect(x,y,465,37);g.fillStyle='white';g.font='bold 25px sans-serif';g.fillText('# '+pad(i+1),x+15,y+27);let r=region(pic);g.drawImage(pic,...r,x,y+37,465,465*r[3]/r[2])});
+ el('save').href=c.toDataURL('image/png');say('pct',el('offset').value+'%')
+}
+el('offset').oninput=build;
+el('total').onchange=()=>{let x=Number(el('total').value);if(!Number.isInteger(x)||x<1||x>30){el('total').value=pack.length;say('alarm','总页数请填 1 到 30 的整数。')}values=[]};
+function entry(){mode('enter');el('nums').value=values.join(' ');say('pasteTitle','按原顺序贴回 '+pack.length+' 个读数')}
+function check(){
+ let v=el('nums').value.normalize('NFKC').trim().split(/[\s,、]+/),n=+el('total').value;
+ if(!Number.isInteger(n)||n<1||n>30)return say('alarm','总页数要在 1 到 30 之间。');
+ if(v.length!==pack.length||v.some(t=>t!=='?'&&(!/^\d{1,3}$/.test(t)||+t<1||+t>n)))return say('alarm','当前有 '+pack.length+' 张，请逐张填 1 到 '+n+' 的读数或 ?。');
+ values=v.map(t=>t==='?'?t:String(+t));let s=summary();active=s.unknown?values.indexOf('?'):s.dups.length?values.lastIndexOf(String(s.dups[0])):Math.max(0,s.wrong);
+ home()
+}
+function zoom(i){let prev=last;mode('big');el('big').querySelector('button').onclick=()=>mode(prev);let n=pair[i],p=pack[n].pic,c=el('large');c.width=p.naturalWidth||p.width;c.height=p.naturalHeight||p.height;c.getContext('2d').drawImage(p,0,0);say('bn','第 '+(n+1)+' 张　'+pack[n].name)}
+function listing(){
+ mode('filesView');say('lt','当前顺序　'+pack.length+' 张');let w=el('rows');w.replaceChildren();
+ pack.forEach((f,i)=>{let r=document.createElement('nav'),name=document.createElement('span');name.textContent=(i+1)+'　'+f.name;r.append(name);
+ const add=(s,fn)=>{let b=document.createElement('button');b.textContent=s;b.onclick=fn;r.append(b)};
+ add('看图',()=>{pair=[i,i];zoom(0)});if(i>0)add('上移',()=>{if(busy)return;[pack[i-1],pack[i]]=[pack[i],pack[i-1]];invalidate();listing()});
+ if(pack.length>1)add('移除',()=>{if(busy)return;pack.splice(i,1);invalidate();listing()});
+ if(summary().ordered){let a=document.createElement('a');a.href=f.url||f.pic.toDataURL('image/png');a.download=pad(i+1)+'.'+f.ext;a.textContent='存 '+pad(i+1);r.append(a)}
+ w.append(r)})
+}
+function invalidate(){values=[];active=0;phase=-1;stamp++}
+async function openBatch(input,append){
+ if(busy||!input.files.length)return;let a=Array.from(input.files);input.value='';
+ if(a.length+(append?pack.length:0)>30||a.some(f=>!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>10000000))return say('alarm','最多 30 张静态 PNG、JPG 或 WebP，每张 10 MB 以内。');
+ busy=true;let urls=[];try{
+ let set=[],pixels=append?pack.reduce((s,f)=>s+(f.pic.naturalWidth||f.pic.width)*(f.pic.naturalHeight||f.pic.height),0):0;
+ for(let f of a){let u=URL.createObjectURL(f);urls.push(u);let im=new Image();im.src=u;await im.decode();pixels+=im.naturalWidth*im.naturalHeight;if(pixels>85000000)throw Error('size');set.push({pic:im,name:f.name,url:u,ext:f.type.split('/')[1]})}
+ if(!append)cleanup();loadedUrls.push(...urls);pack=append?pack.concat(set):set;invalidate();if(!append)el('total').value=pack.length;el('offset').value=0;listing()
+ }catch(e){urls.forEach(u=>URL.revokeObjectURL(u));say('alarm','图片无法读取或总像素超过 8500 万。原批次保留。')}finally{busy=false}
+}
+el('files').onchange=e=>openBatch(e.target,false);el('append').onchange=e=>openBatch(e.target,true);
+function work(){return {count:pack.length,stage:phase,values,active,view:last,issue:el('alarm').textContent,...summary(),seq:pack.map(a=>a.name),h:el('headline').textContent,verified:summary().ordered}}
+demo(0);window.loaded=true
+</script></html>
