@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>改版后，按老习惯会点到哪儿？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f7f4;color:#292824;font:16px/1.5 system-ui,"PingFang SC",sans-serif}
+main{max-width:560px;margin:auto;padding:14px 12px 28px}
+button,textarea{color:inherit;font:inherit}button{border:1px solid #cac8bf;border-radius:6px;background:white;min-height:40px;cursor:pointer;font-size:15px;padding:5px 8px;font-weight:550}
+button:focus-visible,textarea:focus{outline:3px solid #196c84}button:active{transform:translateY(1px)}h1{font-size:22px;line-height:1.22;margin:3px 0 7px}
+header,aside,summary{font-size:15px}header p,aside p{margin:5px 0 10px;color:#57554e}
+section{background:#fff;border:1px solid #d4d2c8;border-radius:10px;margin:10px 0;overflow:hidden;position:relative}
+.upper{display:flex;align-items:center;gap:5px;padding:0 11px;height:39px;white-space:nowrap}
+.upper b{font-size:15px;margin-right:auto}.upper small{font-size:14px;color:#777467}.upper button{font-size:15px;border:0;padding:0 4px;color:#0b625e;min-height:35px}
+.middle{height:76px;display:flex;align-items:center;padding:0 12px 9px;gap:14px}
+.middle b{font-size:20px;display:block}.middle small{font-size:14px}
+nav{display:flex;height:54px;background:#fbfaf7;border-top:1px solid #e9e7df;position:relative;isolation:isolate}
+nav button{flex:1 1 0;min-width:0;border:0;border-radius:0;background:transparent;padding:0;line-height:1.12;text-wrap:balance}
+nav button[data-chosen]{color:#0a5a55;background:#daefea;font-weight:750}
+section.wrong nav button[data-chosen]{color:#9e3436;background:#fee2db}
+nav em{position:absolute;top:1px;height:13px;width:13px;border-radius:50%;transform:translate(-50%);background:#962d43;border:2px solid white;box-shadow:0 0 0 1px #922f43;pointer-events:none}
+#note{font-size:17px;color:#175850;font-weight:bold;line-height:1.3;margin:11px 0}
+#note.miss{color:#a02c32}
+.btns{display:flex;gap:6px;justify-content:space-between}.btns button{flex:1;padding:4px 2px;line-height:1.2}
+.btns button[aria-pressed=true],#again,#load{background:#292824;color:white;border-color:#292824}
+#again{flex:1.35}.btns+ .btns{margin-top:8px}
+small{font-size:13px}
+.box{width:76px;height:58px;border-radius:6px;background:#e8e0cc;position:relative;overflow:hidden;flex-shrink:0}
+.box i{position:absolute;bottom:0;left:12px;width:54px;height:42px;background:#266660;clip-path:polygon(0% 100%,20% 6%,60% 76%,81% 32%,100% 100%)}
+.box:before{content:"";position:absolute;left:37px;top:9px;width:16px;height:16px;border-radius:50%;background:#b95432}
+.item-发布 .box{background:#fde5db}.item-发布 .box i{background:#a54536;left:23px;bottom:10px;width:32px;height:37px;clip-path:polygon(0 35%,50% 0,100% 35%,65% 35%,65% 78%,35% 78%,35% 35%,0 35%,0 89%,100% 89%,100% 100%,0 100%)}.item-发布 .box:before{display:none}
+.item-订阅 .box{background:#cfe6db}.item-订阅 .box i{background:#355c59}
+aside{margin-top:16px}summary{font-weight:bold;padding:9px 1px;cursor:pointer;border-top:1px solid #d6d6ce}textarea{width:100%;font:15px/1.45 monospace;min-height:114px;padding:8px;border:1px solid #aaa}#error{color:#8c3132}#result{white-space:pre-wrap}
+@media(max-width:350px){.btns button,nav button{font-size:14px}main{padding:10px 7px}h1{font-size:19px}.upper small{font-size:12px}.middle{gap:9px}.middle small{font-size:13px}}
+</style></head>
+<body><main><header><h1>改版后，按老习惯会点到哪儿？</h1><p>离线原型 · 只打开示例页，不会发布。点旧版的“订阅”，再点“照原位点”。想复现示例，点“点正中”。</p></header>
+<div id="stage"></div>
+<p id="note" role="status">先在旧版点你要去的地方。</p>
+<div class="btns"><button id="direct">按字找订阅</button><button id="again">照原位点</button><button id="reset">重来</button></div>
+<div class="btns"><button id="change">订阅放上面</button><button id="trade">发布放上面</button><button id="repair">保留旧位置</button></div>
+<div class="btns" id="bias"><button id="left">偏左点</button><button id="middle">点正中</button><button id="right">偏右点</button></div>
+<aside>
+<details><summary>还有哪些位置会点错？</summary>
+<p>选一个版本，再点下面的按钮。依次重放旧版每格的左侧、中间、右侧，查看到了哪里。落在分界的点单列，不把它算成误点。</p>
+<button id="all">试遍旧位置</button><p id="result"></p>
+</details>
+<details><summary>换成自己的底栏</summary>
+<p>把两版底栏从左到右的名字交给 AI，配合 SKILL.md 生成下方格式的数据。旧版独有的按钮在此移到顶部。最多六种名字，每行二到五个，每名一到四个汉字。下面给的示例用“课程、作业、收藏、我的”四格试三格。</p>
+<textarea id="raw" maxlength="600" aria-label="两版底栏数据"></textarea><div><button id="sample">填入另一个例子</button> <button id="load">换成这两版</button></div><p id="error" role="status"></p>
+</details>
+<details><summary>红点怎么来的？</summary><p>红点横向位置按整行宽度记录。点击旧按钮时使用实际按下的位置，键盘操作用按钮中间。测试三处分别取每格的两成、五成和八成。新旧栏等宽分格，在同一行重放，点中就打开对应的本地页面。靠近分界半个像素时保留为待核。</p><p>它不能读真实应用的点击范围，也测不出真人误触率。实际删除、改名、位置不等宽、浮动按钮、不同屏宽都要另查。遇到键盘或读屏操作要单独测试。</p></details>
+</aside></main>
+<script>
+const el=id=>document.getElementById(id),tag=(parent,name,text='',cls='')=>{const o=document.createElement(name);o.className=cls;o.textContent=text;parent.append(o);return o}
+const base={old:['首页','发现','发布','订阅','我的'],next:['首页','发现','发布','我的']}
+let layout=base,mode='change',last=null,effect='',message='',both=[],active=[null,null],entries=[]
+const msg={订阅:'已关注的讲师更新了课程',发布:'选择视频 · 尚未发布',首页:'今天的课程',发现:'浏览课程分类',我的:'个人学习记录'}
+function explain(text,wrong=false){el('note').textContent=text;el('note').className=wrong?'miss':''}
+function paint(j,label){
+ const o=both[j],k=o.querySelector('.middle');k.className='middle item-'+label
+ k.querySelector('b').textContent=label+'页';k.querySelector('small').textContent=msg[label]||'本地示例 · '+label
+ for(let b of o.querySelectorAll('button'))b.toggleAttribute('data-chosen',b.textContent===label)
+ active[j]=label;o.classList.remove('wrong')
+}
+function dot(j,f){
+ let m=both[j].querySelector('em');m.hidden=f==null
+ if(f!=null)m.style.left=(100*f)+'%'
+}
+function choose(a,j,name,top){
+ const b=tag(a,'button',name);b.id=(j?'n':'o')+name
+ b.onclick=e=>{
+  paint(j,name)
+  if(effect)return
+  if(j===0){
+    const r=a.getBoundingClientRect(),k=b.getBoundingClientRect()
+    const px=e.detail>0?e.clientX:k.left+k.width/2
+    last={name,f:Math.max(0,Math.min(.999999,(px-r.left)/r.width))}
+    dot(0,last.f);dot(1,null);paint(1,layout.old[0])
+    explain('已记住“'+name+'”的位置，试着照原位点。')
+  }else{dot(j,null);explain('按名称点到了“'+name+'”。')}
+ }
+}
+function version(m){
+ mode=m;const r=layout.old,n=m==='change'?layout.next:m==='trade'?r.filter(x=>x!=='发布'):r
+ entries=[r,n];el('result').textContent='';both=[];el('stage').replaceChildren()
+ entries.forEach((row,j)=>{
+  const o=tag(el('stage'),'section');o.id=j?'new':'old';both.push(o)
+  const up=tag(o,'div','','upper');tag(up,'b',!j?'旧版':m==='repair'?'保留位置':m==='trade'?'另一种改法':'新版')
+  const moved=r.filter(v=>!row.includes(v))
+  tag(up,'small',moved.length?'顶部入口':'录播课')
+  for(const name of moved)choose(up,j,name,true)
+  const mid=tag(o,'div','','middle')
+  tag(tag(mid,'div','','box'),'i');const txt=tag(mid,'div');tag(txt,'b');tag(txt,'small')
+  const bar=tag(o,'nav');row.forEach(name=>choose(bar,j,name,false));tag(bar,'em').hidden=true
+  paint(j,(!j&&last)?last.name:row[0])
+ })
+ dot(0,last?.f);el('direct').hidden=!r.includes('订阅');el('trade').hidden=!r.includes('发布')||r.length<3
+ for(let k of ['change','trade','repair'])el(k).setAttribute('aria-pressed',String(k===mode))
+ explain(last?'原位置已保留，再点“照原位点”。':'先在旧版点你要去的地方。')
+}
+function manual(){
+ effect='manual';for(let j of [0,1]){both[j].querySelector('#'+(j?'n':'o')+'订阅').click();dot(j,null)}
+ last=null;effect='';explain('按字找，两版都打开了订阅页。')
+}
+function replay(input=last){
+ if(!input){explain('请先点旧版底栏。',true);return null}
+ const {name,f}=input,bar=both[1].querySelector('nav'),r=bar.getBoundingClientRect(),x=r.left+r.width*f
+ const keys=[...bar.querySelectorAll('button')],hit=keys.find(b=>{const d=b.getBoundingClientRect();return d.left+.5<x&&x<d.right-.5})
+ dot(1,f);let dest
+ if(hit){effect='replay';hit.click();effect='';dest=active[1]}
+ else{dest='分界';paint(1,entries[1][0]);both[1].querySelector('.middle b').textContent='分界附近';both[1].querySelector('.middle small').textContent='未点击，回到设备上核实';active[1]=null}
+ const ok=dest===name
+ both[1].classList.toggle('wrong',!ok)
+ explain(!hit?'靠近分界，未判定。':ok?'同一位置，还是“'+dest+'”。':'原来点“'+name+'”，这次到了“'+dest+'”。',!ok)
+ return dest
+}
+function survey(){
+ const out=[],keep=last
+ for(const b of both[0].querySelectorAll('nav button')){
+   const r=b.parentNode.getBoundingClientRect(),k=b.getBoundingClientRect()
+   out.push(b.textContent+' → '+[.2,.5,.8].map(u=>replay({name:b.textContent,f:(k.left+k.width*u-r.left)/r.width})).join(' / '))
+ }
+ version(mode);if(keep)replay(keep)
+ el('result').textContent='旧按钮 → 偏左 / 正中 / 偏右\n'+out.join('\n')
+}
+function switchPlace(u){
+ if(!last){explain('请先点旧版底栏。',true);return}
+ const b=el('o'+last.name),r=b.parentNode.getBoundingClientRect(),k=b.getBoundingClientRect()
+ last.f=(k.left+k.width*u-r.left)/r.width;dot(0,last.f);replay()
+}
+el('left').onclick=()=>switchPlace(.2);el('middle').onclick=()=>switchPlace(.5);el('right').onclick=()=>switchPlace(.8)
+el('direct').onclick=manual;el('again').onclick=()=>replay()
+for(let k of ['change','trade','repair'])el(k).onclick=()=>version(k)
+el('all').onclick=survey
+el('reset').onclick=()=>{layout=base;last=null;el('error').textContent='';el('raw').value=JSON.stringify(base);version('change')}
+el('sample').onclick=()=>{el('raw').value=JSON.stringify({old:['课程','作业','收藏','我的'],next:['课程','收藏','我的']})}
+el('load').onclick=()=>{
+ try{
+  const s=el('raw').value;if(s.length>600)throw 0
+  const v=JSON.parse(s)
+  if(!v||typeof v!=='object'||Object.keys(v).sort().join()!=='next,old')throw 0
+  for(let row of [v.old,v.next]){
+   if(!Array.isArray(row)||row.length<2||row.length>5||new Set(row).size!==row.length||row.some(i=>typeof i!=='string'||!/^[一-鿿]{1,4}$/.test(i)))throw 0
+  }
+  if(new Set(v.old.concat(v.next)).size>6)throw 0
+  layout=v;last=null;version('change');el('error').textContent='已加载，请在旧版点一次。'
+ }catch{el('error').textContent='格式不符，保留原来的布局。请检查两行的短名。'}
+}
+el('reset').click();window.ready=true
+</script></body></html>
