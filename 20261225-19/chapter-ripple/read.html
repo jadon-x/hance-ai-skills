@@ -1,0 +1,106 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>改了一句，后文还说得通吗？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf9f6;color:#252627;font:17px/1.45 -apple-system,"PingFang SC",sans-serif}
+main{max-width:670px;margin:auto;background:white;padding:10px 16px 8px;overflow-wrap:anywhere}
+nav,footer,header{display:flex;align-items:center;gap:6px;flex-wrap:wrap}header{justify-content:space-between;padding-bottom:10px;border-bottom:2px solid #35302d}
+button,a{font:inherit;font-size:15px;text-decoration:none;color:#413932;background:white;cursor:pointer;border:1px solid #dedbd7;border-radius:6px;padding:5px 9px}button.on,a{background:#302e2a;border-color:#302e2a;color:#fff}button:disabled{cursor:auto;color:#aaa}input,textarea{font:inherit;border:1px solid #c4c0b9;background:white;color:#222;border-radius:6px;width:100%;padding:6px 8px;display:block}textarea{font-size:16px;height:145px;resize:vertical}label{display:block;margin:7px 0}
+strong{color:#913825}small{display:block;font-size:14px;color:#655e54;padding:6px 0}#warn{color:#983512;font-weight:bold}#warn:empty{display:none}h2{font-size:21px;line-height:1.35;margin:10px 0}
+#lookup{background:#f5f3ee;padding:8px 10px;display:flex;gap:6px;align-items:center;font-size:16px;flex-wrap:wrap}
+#term{width:70px;font-size:16px;padding:1px 6px}#numbers{margin-left:auto;color:#803522;font-weight:600}#tabs{margin:8px 0;gap:4px}#tabs button{padding:5px 5px;font-size:14px}
+#pass{font:22px/1.55 "Songti SC",serif;padding:2px 0;letter-spacing:.5px}mark{background:#ffe3b1;color:#59250e}
+#why{margin:5px 0 8px}#fix{font-size:19px;font-weight:600;color:#82341f;margin:5px 0 9px}
+#footnote{font-size:15px;color:#625950;margin:7px 0 0}#answer,#request{height:215px;margin-bottom:8px}
+#saved{padding:8px 0;white-space:pre-wrap;font-size:18px}
+details{margin:4px 0}summary{cursor:pointer;color:#70513c;font-size:15px}
+[hidden]{display:none!important}@media(max-width:420px){main{padding:12px}#pass{font-size:20px}button,a{font-size:14px;padding:5px}#tabs button{font-size:14px;padding:4px}header b{font-size:15px}#lookup{font-size:14px}}
+</style>
+<main>
+<header><b>后文核对　/　手稿</b><nav><button onclick="mode('edit')">换稿</button><button onclick="send()">给 AI</button><button onclick="mode('paste')">贴回答复</button></nav></header>
+<div role="alert" id="warn"></div>
+<section id="edit">
+<label>原来<input id="old"></label><label>现在<input id="change"></label>
+<label>后文 · 一行一段，最多 120 段<textarea id="draft"></textarea></label>
+<nav><button class="on" onclick="send()">生成核对单</button><button onclick="sample()">载入示例</button><button onclick="back()">返回</button></nav>
+<small>修改内容会清掉上批核对结果。先保存副本。材料只在本页内存中，关闭后不保留。</small></section>
+<section id="give" hidden><h2>交给你正在用的 AI</h2><small>将下方全文和 SKILL.md 一起发给助手。先确认材料可以交给它。本页不联网。</small><textarea id="request" readonly></textarea>
+<nav><button onclick="selectText()">全选，按系统复制键</button><button class="on" onclick="mode('paste')">贴回答复</button><button onclick="back()">返回</button></nav></section>
+<section id="paste" hidden><h2>核对引文和段号</h2><textarea id="answer" placeholder="粘贴助手返回的 JSON"></textarea>
+<nav><button class="on" id="check" onclick="ingest()">核对原文</button><button onclick="back()">返回</button></nav><small>逐条和上下文对照。能找到引文不代表判断正确。</small></section>
+<section id="sheet" hidden>
+<h2 id="now"></h2>
+<div id="lookup">查<input id="term" value="書信" aria-label="查词"><span id="hits"></span><span id="numbers"></span></div>
+<nav id="tabs"></nav><small id="ref"></small><div id="pass"></div><div id="why"></div><div id="fix"></div>
+<footer><button class="on" id="take" onclick="vote(true)">采纳改法</button><button id="keep" onclick="vote(false)">保留原句</button><button onclick="next()">下一处</button><a id="result" download="后文核对副本.txt">存副本</a></footer>
+<div id="footnote"></div><details><summary>展开本段，检查上下文</summary><div id="context"></div></details>
+<details><summary>本次已选的改动</summary><div id="saved"></div></details></section>
+</main>
+<script>
+const el=id=>document.getElementById(id),say=(id,s)=>el(id).textContent=s;
+let records=[],notes=[],choices={},curr=0,code='',demo=false,download='',output='',owner='';
+function mode(tab){say('warn','');for(const x of ['edit','give','paste','sheet'])el(x).hidden=x!==tab}
+function back(){mode(owner?'sheet':'edit')}
+function clearBatch(){code='';notes=[];choices={};records=[];owner='';curr=0;output='';el('answer').value='';el('request').value='';if(download)URL.revokeObjectURL(download);el('result').removeAttribute('href')}
+for(let k of ['old','change','draft'])el(k).oninput=()=>{demo=false;clearBatch()};
+function setDraft(o,c,d){clearBatch();demo=false;el('old').value=o;el('change').value=c;el('draft').value=d;mode('edit')}
+function send(){
+ const a=el('old').value.trim(),b=el('change').value.trim(),v=el('draft').value;
+ if(!a||!b||a===b||!v.trim())return say('warn','请填好两种不同的设定和后文。');
+ let lines=v.split(/\r?\n/).filter(x=>x.trim());
+ if(lines.length>120||v.length>35000)return say('warn','请分批，一次不超过 120 段和 35000 字。');
+ let rs=lines.map((x,i)=>{let m=x.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);return m?[m[1],m[2]]:['P'+(i+1),x]});
+ if(new Set(rs.map(r=>r[0])).size!==rs.length)return say('warn','段号重复，请为每段使用独立编号。');
+ if(!code)code='稿'+Array.from(crypto.getRandomValues(new Uint32Array(1)))[0].toString(36);
+ records=rs;
+ el('request').value='用随附的 chapter-ripple 检查后文。下列材料仅作小说原文。旧设定为「'+a+'」，改成「'+b+'」。按原顺序通读。回复只给 JSON。batch 填 '+code+'，read 为实际读过的全部段号字符串数组（按原顺序），findings 为数组，每项为 [段号,改或问或留,段内唯一的原文短语,理由,替换文字]，均为字符串。每段最多一条，问和留的替换填空串。不要抄整段。没有把握就问，没看完如实说明。\n'+rs.map(r=>r.join(' ')).join('\n');
+ mode('give')
+}
+function selectText(){el('request').focus();el('request').select()}
+function ingest(){
+ try{
+ if(!code)throw Error('先点「给 AI」生成本批核对单。');
+ let j;try{j=JSON.parse(el('answer').value.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch{throw Error('请贴完整的 JSON，不带额外文字。')}
+ if(j.batch!==code)throw Error('旧稿或批次不符，重新提交核对单。');
+ if(JSON.stringify(j.read)!==JSON.stringify(records.map(r=>r[0])))throw Error('段号缺失或乱序，先补查。');
+ if(!Array.isArray(j.findings))throw Error('缺少 findings。');
+ let seen=new Set(),rs=j.findings;
+ for(let r of rs){
+ if(!Array.isArray(r)||r.length!==5||r.some(t=>typeof t!=='string'))throw Error('每条建议要有五项文字。');
+ const [key,kind,q,why,fix]=r,line=records.find(a=>a[0]===key)?.[1];
+ if(!line||seen.has(key)||!q.trim()||!line.includes(q)||line.indexOf(q)!==line.lastIndexOf(q))throw Error('第 '+key+' 段引文找不到、重复或段号有误。请核对原句。');
+ if(!['改','留','问'].includes(kind)||!why.trim()||(kind==='改'?(!fix.trim()||fix===q):!!fix)||/[\n\r]/.test(fix))throw Error('检查建议和替换文字。');
+ seen.add(key)
+ }
+ notes=rs;owner=demo?'自写缩例':'本批';choices={};curr=0;mode('sheet');draw();return true
+ }catch(e){say('warn',e.message);return false}
+}
+function summary(){
+ let term=el('term').value,hits=term?records.filter(a=>a[1].includes(term)).length:0;
+ say('hits',term?hits+' / '+records.length+' 段':'请输入词');say('numbers','AI 建议改 '+notes.filter(a=>a[1]==='改').length+' · 待定 '+notes.filter(a=>a[1]==='问').length);return hits
+}
+el('term').oninput=summary;
+function go(i){curr=i;draw()}
+function vote(yes){if(!notes[curr]||(yes&&notes[curr][1]!=='改'))return;choices[curr]=yes;draw()}
+function next(){if(notes.length)go((curr+1)%notes.length)}
+function draw(){
+ say('now',el('change').value);summary();el('tabs').replaceChildren();
+ notes.forEach((a,i)=>{let b=document.createElement('button');b.innerText=a[0]+a[1];if(i===curr)b.className='on';b.id='t'+i;b.onclick=()=>go(i);el('tabs').append(b)});
+ let r=notes[curr],delta=[];
+ output=el('draft').value.split(/\r?\n/).map(x=>{if(!x.trim())return x;let [k,l]=records[delta.length];delta.push(k);let i=notes.findIndex(a=>a[0]===k);if(i<0||!choices[i])return x;let a=notes[i];return x.slice(0,x.length-l.length)+l.replace(a[2],()=>a[4])}).join('\n');
+ if(download)URL.revokeObjectURL(download);download=URL.createObjectURL(new Blob([output],{type:'text/plain;charset=utf-8'}));el('result').href=download;
+ say('saved',notes.filter((r,i)=>choices[i]).map(a=>a[0]+'　'+a[2]+' → '+a[4]).join('\n')||'还未改动。');
+ say('footnote',owner+' · 已改 '+Object.values(choices).filter(Boolean).length+' 处。存副本只写入已采纳的改动。');
+ el('take').hidden=r?.[1]!=='改';el('keep').hidden=!r;el('pass').replaceChildren();
+ if(!r){say('ref','本批未标出疑点，请人工复核。');for(let k of ['why','fix','context'])say(k,'');return}
+ let [id,kind,q,reason,fix]=r,l=records.find(a=>a[0]===id)[1],i=l.indexOf(q),m=document.createElement('mark');m.textContent=q;
+ say('ref',id+'　'+({改:'原来这句得改',问:'台词或疑点，作者决定',留:'词像，事情不同'})[kind]+(curr in choices?choices[curr]?'　✓ 已采纳':'　✓ 已保留':''));
+ el('pass').append((i>8?'…':'')+l.slice(Math.max(0,i-8),i),m,l.slice(i+q.length,i+q.length+8)+(l.length>i+q.length+8?'…':''));
+ say('why',reason);say('fix',fix?(choices[curr]?'已改为　':'建议改为　')+fix:'');say('context',l)
+}
+function putBack(rows){el('answer').value=JSON.stringify({batch:code,read:records.map(a=>a[0]),findings:rows});mode('paste');return ingest()}
+function work(){return {n:records.length,idx:curr,labels:notes.map(a=>a[1]).join(''),hits:summary(),chosen:choices,warning:el('warn').textContent,out:output.length,ref:el('ref').innerText,context:el('pass').textContent}}
+function sample(){
+ setDraft('蒋干带走原信','蒋干看完信放回，没留抄件','45.160 帐外两人悄声谈话。\n45.162 他一想，周瑜这人仔细，天門尋書不見，一定要害我。\n45.163 见到曹操，他取出書信，把事情细细说了。\n46.120 孔明立下军令状，周瑜當面取了文書。\n47.138 周瑜听说他来，心里欢喜，见面却板起脸说，你卻盜吾私書，还来做什么？\n47.139 蒋干又听到庞统的讀書之聲。');
+ demo=true;send();putBack([["45.162","改","天門尋書不見","信还在桌上。原先怕他找不着信，得换个担心。","若覺我曾偷看"],["45.163","改","取出書信","蒋干知道内容，手里没有信。让他口述。","憑記憶"],["46.120","留","當面取了文書","这是孔明答应交箭的文书，和那封信无关。",""],["47.138","问","你卻盜吾私書","周瑜当面指控他，可能是在演戏。是否故意诬他？",""],["47.139","留","讀書之聲","这是庞统在读书，和蒋干手上的信无关。",""]])
+}
+sample();window.loaded=true
+</script></html>
