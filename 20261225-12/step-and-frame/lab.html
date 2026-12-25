@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>别让灯塔长在头顶 · 海边构图练习</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:720px;background:#fff;color:#242b30;font:16px/1.48 system-ui;font-variant-numeric:tabular-nums}main{padding:14px 16px 18px}header{font-size:.82em;color:#526164;font-weight:600;display:flex;justify-content:space-between}header span{color:#a33720;letter-spacing:.08em}h1{font-size:1.34em;letter-spacing:-.02em;margin:.32em 0 .58em;line-height:1.32}button{font:inherit;font-size:.93em;line-height:1.4;border:1px solid #d2d6d6;background:white;color:#242b30;cursor:pointer;min-height:2.5em;font-weight:560;padding:.36em .64em;border-radius:5px;touch-action:manipulation}button[aria-pressed=true],button.primary{background:#233d4c;color:white;border-color:#233d4c}button:hover{box-shadow:inset 0 0 0 1px #6c848c}button:focus-visible,textarea:focus-visible{outline:3px solid #af624b;outline-offset:2px}nav{display:flex;gap:6px}nav button{flex:1;padding-inline:2px}#scene{margin:.75em 0 .48em;position:relative}svg{width:100%;display:block;aspect-ratio:18/11}#scene b{position:absolute;left:9px;top:8px;font-size:.77em;font-weight:600;color:#283839;background:#fffefaee;padding:.18em .57em;border-radius:3px}label{font-size:.88em;display:flex;align-items:center;justify-content:space-between;gap:.5em}input{width:100%;accent-color:#233d4c;min-width:20px;height:28px;margin:0}#delta{white-space:nowrap;font-weight:600}#result{font-size:1em;margin:.56em 0;min-height:2.96em}#result strong{color:#a33720}#result .clear{color:#245b50}p{margin:.4em 0}.muted{color:#566469;font-size:.84em}.flex{display:flex;gap:6px;margin:.52em 0 .48em}#trial{flex:1}#trial::before{content:"↔　"}details{border-top:1px solid #ddd;padding:.72em 0;margin-top:.9em;font-size:.92em}summary{font-weight:600;cursor:pointer}textarea{display:block;width:100%;min-height:5.2em;resize:vertical;font:14px/1.5 ui-monospace,monospace;margin:10px 0;padding:7px;border:1px solid #c1c9cc;border-radius:4px;color:#273c40;background:#fafafa}#warn{color:#a33720}#comparison{margin-top:.42em}#comparison p{font-size:.9em;margin:.4em 0 .9em}#comparison b{font-weight:680;margin-right:.38em}.duo{width:100%}#again{width:100%}footer{font-size:.78em;color:#626767;margin:.48em 0 0}small{color:#405764} [hidden]{display:none!important}
+@media(min-width:500px){main{padding:22px 24px 12px}body{font-size:20px}}@media(max-width:360px){body{font-size:14px}}
+</style>
+<main>
+<header><span>海边构图练习</span><div id="which">第一题</div></header>
+<h1 id="title">帽子和灯塔，怎么分开？</h1>
+<div id="controls">
+<nav aria-label="练习题"><button id="base">船在右</button><button id="flip">船在左</button><button id="wall">同一块板</button></nav>
+<div id="scene"><div id="image"></div><b id="tag"></b></div>
+<nav aria-label="在哪儿拍"><button id="left">往左走</button><button id="still">回原地</button><button id="right">往右走</button></nav>
+<label>只平移画框<input type="range" aria-label="平移画框" min="-85" max="85" step="1" value="0" id="crop" style="flex:1"><span id="delta">不偏移</span></label>
+<div id="result" role="status"></div>
+<div class="flex"><button id="trial">看前后对照</button><button id="grid">三分线</button></div>
+<p class="muted">左右各走 80 厘米，重新取景。只查帽子和塔、杆。</p>
+<button id="fine" style="width:100%;margin-top:.32em">比较右移 80 和 65 厘米</button>
+</div>
+<div hidden id="comparison"><div id="pairs"></div><button id="again">返回练习</button></div>
+<details id="settings"><summary>换一组距离</summary>
+<p>将 AI 按你材料给出的五个数粘到下面。用人、塔、杆做轮廓替身。模拟场景用假设距离，无法从单张照片量出真实距离。</p>
+<p>person 是人物距离，3 至 12 米。tower 和 mast 分别是塔和桅杆的距离，最远 60 米，不近于人物。tx、mx 是它们在 720 宽原图中的中心位置，分别允许 33 到 687、3 到 717。帽子固定在 240。</p>
+<textarea id="custom" aria-label="替换场景" spellcheck="false"></textarea>
+<button id="apply" class="primary">试这组</button><p id="warn" role="alert"></p><p id="numbers"></p></details>
+<details><summary>为什么有时换位置也没用？</summary><p>人和身后那条线相隔越远，走到旁边，越容易看出它们错开。都印在同一张纸上的两样东西，侧移也不会分开。</p><p>这是固定朝向的简化演示。向右平移镜头后，平移取景使人重新回到左侧三分线。其他物体向右移动的量是 700 × 侧移米数 ×（1 / 人的距离 − 1 / 物体的距离）。向左取负数。换场景时正面轮廓尺寸保持不变。</p><p>“比较右移”固定从原图分别向右移动 80、65 厘米，不叠加当前操作。第一题还会量塔顶平台和桅杆之间的横向空隙，原图宽 720 格，平台半宽 31，杆半宽 3。不计旗子和斜线。</p><p>默认只比较帽子高度的水平范围。帽子、塔和杆各取中心两侧 42、33 和 3 的距离。碰边也算没分开。没有测衣服、船身，也不会给画面打分。实拍以取景器为准。</p></details>
+<footer>本地运行　·　原创模拟分镜　·　不读取照片</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const scenes=[{person:4,tower:16,mast:8,tx:240,mx:310},{person:4,tower:16,mast:8,tx:240,mx:170},{person:4,tower:4,mast:8,tx:240,mx:310}];
+let scene=scenes[0],preset=0,cm=0,crop=0,grid=true;
+function validate(s){
+ if(!s||Object.keys(s).sort().join(',')!=='mast,mx,person,tower,tx'||!Object.values(s).every(Number.isFinite))throw Error('请只填五个数字。');
+ if(s.person<3||s.person>12||Math.min(s.tower,s.mast)<s.person||Math.max(s.tower,s.mast)>60||s.tx<33||s.tx>687||s.mx<3||s.mx>717)throw Error('距离或位置超出范围，请对照上面的说明。');
+ return s
+}
+function project(s,d,c=0){
+ const cap=240-c, move=z=>7*d*(1/s.person-1/z),tower=s.tx+move(s.tower)-c,mast=s.mx+move(s.mast)-c;
+ let issues=[];
+ for(const [name,x,r] of [['塔',tower,33],['杆',mast,3]]){
+  if(x-r< -1e-8||x+r>720+1e-8)issues.push(name+'出框');
+  if(Math.abs(x-cap)<=r+42+1e-8)issues.push(name+'碰帽')
+ }
+ return {cap,tower,mast,issues,hills:move(90)-c,rails:move(6)-c}
+}
+function place(x,y,part,k=1){return '<g transform="translate('+x+' '+y+') scale('+k+' 1)">'+part+'</g>'}
+function path(fill,d){return '<path fill="'+fill+'" d="'+d+'"/>'}
+function ink(color,width,d){return '<path stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round" fill="none" d="'+d+'"/>'}
+function ellipse(x,y,a,b,color){return '<ellipse cx="'+x+'" cy="'+y+'" rx="'+a+'" ry="'+b+'" fill="'+color+'"/>'}
+const cloud=path('#ffefce','M0 4q11-8 32-7Q45-20 60-16q17-31 54-6q13 1 24 15l39 4 30 7z')+path('#fcdfbe','M28 6l105-4 35 4z');
+const tower=path('#263f4c','M-36 291l6-19 10-146h40l10 146 8 19z')+
+ path('#fdf0d6','M-29 279l10-150h36L26 279z')+path('#d5bbaa','M7 129h11l11 150H9z')+
+ path('#cc513b','M-22 159h43l4 37h-50zM-27 239h55l2 24h-59z')+path('#913e30','M8 159h13l4 37H8zM9 239h19l2 24H9z')+
+ path('#244051','M-31 122h62v6h-62zM-25 128l6 9h39l7-9zM-18 120V86h36v34z')+
+ path('#ffdb87','M-14 90h9v26h-9zM-2 90h9v26h-9z')+
+ path('#b84029','M-26 87L0 66l26 21z')+path('#8d3827','M0 66l8 21h18z')+
+ ink('#2e4145',2,'M0 67V53M-24 88h48M-29 122v-17h58v17M-23 106v16M21 106v16')+
+ path('#263f4c','M-6 211h7v12h-7zM-7 168h7v13h-7zM-10 287v-18q7-10 14 0v18z')+
+ ellipse(0,58,3,3,'#28404c')+path('#435f61','M-133 303l25-9 36-2 10-11 24-3 25 10 49-7 44 9 27 13z')+
+ path('#294950','M-144 304l41-6 58-3 17-9 14 10 37-5 26 5 42-3 37 11z')+
+ path('#efe5c7','M43 287v-22l13-11 14 11v22z')+path('#b45033','M38 265l18-15 22 15z')+ink('#223e42',5,'M56 285v-9');
+const boat=path('#704331','M-3 337V113h6v225z')+path('#e7bd8c','M0 115h2v219H0z')+
+ path('#b23921','M2 113l40 8-40 5z')+
+ path('#fff5d8','M8 135L107 309 8 316z')+
+ path('#ebd1b0','M8 137l40 167 59 5z')+path('#f8e9ca','M9 140l32 158-32 7z')+
+ ink('#554b3e',3,'M4 317l109-8')+ink('#675445',1.6,'M0 122l117 205M4 245l39 78')+
+ path('#e7a465','M-35 327h125l33-5-12 14H-29z')+path('#2b444e','M-34 332l146 1-24 15H-14z')+path('#fff3cc','M-26 331h138l6-4-145 1Z')+
+ path('#244951','M-30 350l67 3 64-1-39 6-73-1zM11 361l72 2-46 3z')+ink('#edd3a1',2,'M-42 349h81M96 353h31');
+const walker=path('#422f2c','M-31 204q-6 17 1 40l-8 17 21 5 28-1 22-8-4-16q6-18 2-38Z')+path('#de9668','M-33 210q-11-6-7 11t10 8M32 211q11-7 7 9t-10 8M-18 237h39l5 32h-53z')+
+ path('#282f38','M-32 218q3 30 22 32l10-6 6 5 17-9 10-22z')+
+ path('#b93426','M-38 207q-5-46 21-54 19-7 34 2 18 6 21 52Z')+
+ path('#e95632','M-36 195q2-43 28-43 17 0 24 18l4 37-53 1z')+
+ path('#f58753','M-32 178q11-27 23-21-14 7-15 22z')+
+ ellipse(-8,150,9,6,'#d44127')+path('#822b26','M-42 199q37-11 83-1l1 17q-44 11-84 1z')+
+ path('#f05a32','M-42 196q33-10 84 0l-1 18q-39-8-83 2z')+
+ path('#c33927','M16 192q12 1 26 4l-1 18-24-3z')+
+ ink('#ffaf6c',1.6,'M-35 201v9M-28 199v10M-21 198v10M-14 197v9M-7 197v8M0 197v9M7 199v8')+
+ path('#ac5c2a','M-53 287l-23 16q-12 13-19 62l-5 75H99l-4-66q-8-58-23-69l-28-20z')+
+ path('#efac49','M-43 286l-26 14q-15 9-20 68l-3 72H66L57 306z')+
+ path('#ffce69','M-90 369q2-60 25-70l16-7 5 9q-28 20-29 39l-3 34zM-88 394l20-33-9 35 9 21-22-9z')+
+ path('#c9772c','M72 311q22 31 16 77l-18-21 19 39-3 34H52l2-91z')+
+ ink('#905528',3,'M-72 417l10-27-4-31M63 379l4 26 11 21')+
+ path('#314654','M-63 308l13-10 19 60-15 5zM62 307l-14-10-18 61 16 6z')+
+ path('#2b3940','M-50 440v-72q3-30 23-33h56q19 4 21 34v71z')+
+ path('#466064','M-45 440v-70q1-27 22-29h40q17 2 23 22v77z')+
+ path('#657d79','M-43 384v-21q0-17 18-17h37q22 0 21 27l-3 12-33 5z')+
+ ink('#ad996b',2,'M-42 384l39 6 32-5M-31 413h53')+
+ path('#875031','M-13 375h16v27h-16z')+path('#edc38a','M-10 381H0v9h-10Z')+
+ path('#c7732e','M-41 247q42 7 79-2l18 43-2 26-40 32h-40l-37-40 5-32z')+
+ path('#f9b545','M-42 245q46 13 81 1l13 27-6 29-42 34-37-9-23-38z')+
+ path('#ffcf79','M-45 253q25 11 70 6l-51 14-19 20-7-18z')+
+ ink('#a05a25',3,'M-42 276l20 12 45 1M-24 312l23 12 22-8');
+
+let waves='';
+for(let i=1;i<=134;i++){
+ let x=(i*167%751)-13,y=276+(i*37%163),l=4+(i*17%43);
+ waves+=path(['#a6c5ad','#bdd3b9','#357783','#4f9592','#317980'][i%5],'M'+x+' '+y+'l'+l+' -1 -7 '+(i%4+1)+'z')
+}
+function frame(s,d,c,g){
+ const z=project(s,d,c);
+ const sky=path('#b6d7da','M0 0h720v440H0z')+path('#f9deba','M0 174l720-80v199H0z')+path('#f5c89d','M0 190l720-44v116H0z')+path('#f0ac85','M0 270v-51l720-26v80z');
+ const distant=place(z.hills,0,ellipse(480,132,43,43,'#fff1c7')+place(12,93,cloud)+place(712,71,cloud,-.9)+place(423,167,cloud,-.59)+
+ path('#92a8a0','M-380 267v-32l267-60 43 40 121-28 40 17 29 4 24 19 58 10 21 12 53-18 31-17 33 16 97-32 57 22 60 13 89-58 74 18 137 12 161-20v87z')+
+ path('#5c8181','M-380 280v-55l330-3 55-24 80 31 38 5 26 17 74 9 41-10 51 12 105 1 109-40 33 9 78-7 88-26 270-11v92z')+
+ path('#3f646d','M-340 284v-83l314 20 49 29 84 11 68 13 79-2 213-4 70-13 54-10 76-22 60 10 189-6v57z')+
+ ink('#263e4b',3,'M414 79q10-1 17 8 7-10 18-12M453 59q7-2 11 4 6-9 13-8M386 106q8-2 12 5 2-5 10-6'));
+ let sea=path('#509698','M0 276h720v170H0z')+path('#367d85','M0 326l720-29v143H0z')+path('#276777','M0 387l720-31v88H0z')+waves;
+ for(let n=0;n<13;n++)sea+=ellipse(480+z.hills+13*Math.cos(n*7),281+n*5,24+24*Math.sin(n*4),1.7,'#ffe9b8');
+ const pier=place(z.rails,0,path('#3a4b4c','M-480 380h1650v14H-480z')+path('#98724b','M-480 377h1650v6H-480z')+path('#e4ad70','M-480 375h1650v3H-480z')+path('#523b30','M40 362h35v92H40zM571 362h31v90h-31z')+path('#956241','M40 360h19v92H40zM571 361h15v90h-15z')+ellipse(57,362,18,4,'#cc975f')+ellipse(587,362,16,4,'#cc975f')+ink('#c69e71',4,'M36 398l41-4M36 402l41-3M36 407l40-3M568 392l36 5M568 397l36 5'));
+ const gridPath=g?'<path stroke="#fffdf5" opacity=".77" stroke-width="1.8" stroke-dasharray="7 6" d="M240 0V440M480 0V440M0 146.67h720M0 293.33h720"/>':'';
+ const text='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" role="img" aria-label="红帽旅人、灯塔和带桅杆的船">'+sky+distant+sea+place(z.tower,0,tower)+place(z.mast,0,boat,s.mx>=240?1:-1)+pier+place(z.cap,0,walker)+gridPath+'</svg>';
+ return document.importNode(new DOMParser().parseFromString(text,'image/svg+xml').documentElement,true)
+}
+function placeName(d){return d===0?'原地':(d<0?'左移 ':'右移 ')+Math.abs(d)+' 厘米'}
+function feedback(z){
+ if(z.issues.some(t=>t.endsWith('出框')))return '有轮廓出了画面，换个范围再试。';
+ if(z.issues.length===2)return '帽子跟塔和桅杆都没分开。';
+ if(z.issues.includes('塔碰帽'))return '看看红帽子，灯塔还在头顶。';
+ if(z.issues.includes('杆碰帽'))return '塔让开了，桅杆却连上了帽子。';
+ return '帽子和塔、桅杆都分开了。'
+}
+function render(){
+ $('which').textContent=['第一题','第二题','第三题','我的场景'][preset];
+ $('title').textContent=['帽子和灯塔，怎么分开？','船换到左边了，你往哪走？','人和塔印在同一块板上呢？','换了距离，哪边能分开？'][preset];
+ $('image').replaceChildren(frame(scene,cm,crop,grid));
+ $('tag').textContent=placeName(cm)+(crop?' · 挪了画框':'');
+ $('delta').textContent=crop?(crop>0?'向右':'向左')+' '+Math.abs(crop):'不偏移';
+ $('crop').value=crop;
+ for(const [id,v] of Object.entries({base:preset===0,flip:preset===1,wall:preset===2,left:cm===-80,still:cm===0,right:cm===80,grid:grid}))$(id).setAttribute('aria-pressed',String(v));
+ const z=project(scene,cm,crop);let mark=document.createElement('strong');
+ mark.className=z.issues.length?'':'clear';mark.textContent=feedback(z);
+ let tip=crop?'画面一起挪，彼此的间隔不变。人也偏离了三分线。':cm===0?'猜猜看，拿相机的人该往哪走？':(scene.tower===scene.person&&scene.tx===240?'印在同一平面上，侧移也分不开。':'再走到另一边，比比帽子上方。');
+ $('result').replaceChildren(mark,document.createElement('br'),tip);
+ $('numbers').textContent='帽子中心 '+z.cap+'，塔 '+z.tower.toFixed(1)+'，杆 '+z.mast.toFixed(1)+'。';
+}
+$('fine').onclick=()=>compare(true);
+function position(d){cm=d;crop=0;render()}
+function reset(i,s=scenes[i]){
+ preset=i;scene=s;$('custom').value=JSON.stringify(s);$('warn').textContent='';$('comparison').hidden=true;$('controls').hidden=false;position(0)
+}
+function compare(fine=false){
+ const pairs=$('pairs');pairs.replaceChildren();
+ for(const [d,c] of (fine?[[80,0],[65,0]]:[[0,0],[cm,crop]])){
+  const n=document.createElement('p'), b=document.createElement('b');
+  const q=project(scene,d,c);
+  if(fine&&preset===0&&d>0){
+   b.textContent=placeName(d);
+   const gap=Math.abs(q.mast-q.tower)-34;
+   n.append(b,'灯塔平台和桅杆相隔约 '+Math.round(gap)+' 格。')
+  } else {
+  b.textContent=c?'平移画框':placeName(d);n.append(b,feedback(q));}
+  pairs.append(frame(scene,d,c,false),n)
+ }
+ $('controls').hidden=true;$('comparison').hidden=false
+}
+$('again').onclick=()=>{$('controls').hidden=false;$('comparison').hidden=true};
+['base','flip','wall'].forEach((id,i)=>$(id).onclick=()=>reset(i));
+['left','still','right'].forEach((id,i)=>$(id).onclick=()=>position((i-1)*80));
+$('crop').oninput=()=>{crop=Number($('crop').value);render()};
+$('grid').onclick=()=>{grid=!grid;render()};
+$('trial').onclick=()=>{if(cm===0&&crop===0){$('result').textContent='先选一边走，或平移一下画框。';return}compare()};
+$('apply').onclick=()=>{
+ try{let data=validate(JSON.parse($('custom').value));reset(3,data);$('settings').open=false;window.scrollTo(0,0)}
+ catch(e){$('warn').textContent='无法使用这组数据。请看字段、数字和范围。没有换掉原场景。'}
+};
+reset(0);window.ready=true
+</script>
+</html>
