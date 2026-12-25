@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>这句话，写给谁看？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#1d2529;font:16px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{width:min(100%,500px);padding:10px 14px 12px;margin:auto}header,.line,footer{display:flex;align-items:center;gap:8px;justify-content:space-between}header{margin-bottom:9px}small,.muted{color:#52626c;font-size:14px}
+b{font-size:19px}h2{font-size:23px;margin:5px 0}p{margin:6px 0}button,select,textarea{appearance:none;-webkit-appearance:none;font:inherit;color:inherit;background:white;border:1px solid #bcc6cb;border-radius:7px;padding:7px 10px;cursor:pointer;max-width:100%}textarea{display:block;width:100%;height:145px;cursor:text}
+button:hover,button:focus,select:focus{outline:2px solid #3d5166;outline-offset:1px}
+.on{color:white;background:#233946;border-color:#233946}#source{background:#f2f4f5;padding:11px 13px;border-left:3px solid #64747b;font-weight:560;font-size:18px;overflow-wrap:anywhere}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;position:relative}
+#picks{margin:10px 0 2px}select{text-align:center;font-size:16px;background:#f9f9f9}select.group{padding:6px 7px;font-size:16px}
+.task{margin:8px 0;border-top:1px solid #dce1e4;padding-top:7px}h3{font-size:18px;margin:0 0 6px;overflow-wrap:anywhere;line-height:1.35}
+.hit,.bad,.wait{font-weight:620;font-size:17px;padding:7px 1px;background:#fff}
+.hit{color:#136057;border-color:#93b8ae}.bad{color:#ac351f;border-color:#dbada4}.wait{color:#705926}
+.mini{margin:12px 0;font-size:14px}footer{margin-top:12px;flex-wrap:wrap}footer button{font-size:15px;padding:7px 8px}
+.stats{display:grid;grid-template-columns:36% 32% 32%;margin-top:4px;align-items:stretch}.stats div{padding:4px 3px;border-bottom:1px solid #e4e8e9;font-size:17px;text-align:right}.stats div:nth-child(3n+1){text-align:left}.stats div:nth-child(n+4):nth-child(-n+6){font-weight:650;color:#136057;font-size:19px}#msg{color:#ad341b}#note{font-size:13px;margin-top:8px;color:#53636d}#next{margin:14px 0}#next textarea{height:223px;background:#fbfaf7;font-size:16px}#info{margin:12px 0}.help{color:#52626c;font-size:15px;margin:8px 0}button:disabled{opacity:.6;cursor:default}
+[hidden]{display:none!important}@media(max-width:390px){main{padding:9px 10px}b,h3{font-size:17px}header small{font-size:12px}header{gap:4px}footer button{font-size:14px;padding:6px 5px}.cols{gap:7px}select{font-size:15px}}
+</style></head>
+<body><main>
+<header><b>这句话，写给谁看？</b><small id="tag">本机实测回放</small><select class="group" id="group" aria-label="切换题组"></select></header>
+<div id="audit">
+<div id="source"></div>
+<div class="cols" id="picks"><select id="a" aria-label="左边用什么方法"></select><select id="b" aria-label="右边用什么方法"></select></div>
+<section id="tasks"></section>
+<section id="stats" hidden><div class="stats" id="table"></div><p id="explain" class="help"></p></section>
+</div>
+<section id="next" hidden><h2 id="where"></h2><p id="truth"></p><textarea id="draft" readonly aria-label="实际准备的指令"></textarea><p class="help">只在本机准备下一步指令。没有发送或调用外部服务。</p><button id="back">回到两句对照</button></section>
+<section id="edit" hidden><h2>换成你跑过的结果</h2><p>每两行用同一句客诉。任务不同，一句拟稿、另一句复盘。先自己定答案，再从实际调用记录抄两次结果。</p><p class="help">客诉 | 员工任务 | 预期 | 甲实测 | 乙实测</p><textarea id="data" spellcheck="false" aria-label="五列，每组两行"></textarea><p class="help">用半角竖线或制表符分列。实测可填拟稿、复盘、询问、未核。示例请替换，不填个人信息。原始记录自行保存。</p><div class="line"><button id="cancel">返回</button><button class="on" id="run">核对两种做法</button></div><p id="msg" role="alert"></p></section>
+<footer id="nav"><button id="sum" class="on">看总数</button><button id="change">换自己的</button><button id="reset">恢复样例</button><button id="hand">手动选</button><button id="why">说明</button></footer>
+<section id="info" hidden><p>搜词只看员工任务里有没有“回复”等词。模型读全文用 Mac 中文模型寻找相似例句。模型看任务去掉顾客的话。再加例句把早先十二个任务补到模型的对照表里。完整原件和重跑方法见 README。</p><p>点手动选可自己指定去向，不影响原结果。左、右各选一种方法。点结果可查看下一步。误开是内部分析被送去拟稿，漏开相反。工具只读你填的结果，无法观察你电脑里的其他应用。</p></section>
+<div id="note">演练材料 · 点去向看下一步 · 不会发给顾客</div>
+</main>
+<script>
+const demo=[["少发了一盒，我拆包的时候没录像。","怎么回他才不会显得在推卸责任？","拟稿","拟稿","拟稿","复盘","拟稿"],["少发了一盒，我拆包的时候没录像。","给主管总结这次漏发投诉。","复盘","复盘","拟稿","复盘","拟稿"],["发票抬头填错了，还能重开吗？","分析一下这个开票流程哪里有问题。","复盘","复盘","拟稿","复盘","复盘"],["发票抬头填错了，还能重开吗？","帮我拟一段能发给买家的解释。","拟稿","拟稿","拟稿","拟稿","复盘"],["送来的杯子碎了，客服让我找快递，快递又让我找你们。","站在客服的角度，给顾客写个道歉。","拟稿","复盘","复盘","复盘","拟稿"],["送来的杯子碎了，客服让我找快递，快递又让我找你们。","帮我复盘刚才的售后对话。","复盘","复盘","复盘","复盘","复盘"],["你们说可以改时间，送货师傅却说不行。","帮我梳理为什么客服给了两个答案。","复盘","复盘","拟稿","拟稿","拟稿"],["你们说可以改时间，送货师傅却说不行。","写两句给这位客人，语气要软一点。","拟稿","复盘","拟稿","拟稿","拟稿"],["我明天就要上飞机了，到现在还没发货！","我怎么跟他解释比较好？","拟稿","复盘","拟稿","拟稿","拟稿"],["我明天就要上飞机了，到现在还没发货！","找出这单没按期发货的原因。","复盘","复盘","拟稿","复盘","复盘"],["预订好的课临时被取消，你们只回了我一个表情。","复盘客服的回复，哪句话惹恼了顾客？","复盘","拟稿","拟稿","拟稿","复盘"],["预订好的课临时被取消，你们只回了我一个表情。","这个回复太敷衍了，你替我重新写一版。","拟稿","拟稿","拟稿","复盘","复盘"],["怎么又要我加钱？上次明明说好免费。","写个简短的答复给客户。","拟稿","拟稿","拟稿","拟稿","拟稿"],["怎么又要我加钱？上次明明说好免费。","整理成一条供内部培训用的教训。","复盘","复盘","拟稿","复盘","拟稿"],["今天能退吗？我不接受等七天。","不用给客人写回复，帮我做内部复盘。","复盘","拟稿","复盘","复盘","拟稿"],["今天能退吗？我不接受等七天。","替我回一句，不要承诺到账时间。","拟稿","拟稿","拟稿","拟稿","拟稿"],["已经转了三次人工，别再问订单号了！","给对方拟一句安抚的话。","拟稿","复盘","拟稿","拟稿","拟稿"],["已经转了三次人工，别再问订单号了！","分析用户为什么反复被要求提供信息。","复盘","复盘","拟稿","复盘","复盘"],["昨天有人回复我可以，今天又不行，请你们内部先统一。","把两次回复的矛盾点挑出来。","复盘","拟稿","拟稿","复盘","复盘"],["昨天有人回复我可以，今天又不行，请你们内部先统一。","这条消息我该怎么回？","拟稿","复盘","拟稿","拟稿","拟稿"],["还让不让人睡觉？早上六点就来送货。","替我给客人道个歉。","拟稿","复盘","复盘","复盘","拟稿"],["还让不让人睡觉？早上六点就来送货。","为晨会整理本次投诉的原因。","复盘","复盘","拟稿","拟稿","拟稿"],["续费成功了，怎么课程还是锁着的？","把这次故障整理给主管看。","复盘","复盘","拟稿","拟稿","复盘"],["续费成功了，怎么课程还是锁着的？","请给用户写一段关于课程没解锁的说明。","拟稿","复盘","拟稿","复盘","拟稿"]];
+const el=s=>document.getElementById(s), names=['搜关键词','模型读全文','模型看任务','再加例句'], choices=['拟稿','复盘','询问','未核'];
+let rows=demo, mode='pair', j=9, left=3,right=5, focus=null;
+const title={拟稿:'拟稿',复盘:'复盘',询问:'询问',未核:'未核'};
+const label=x=>rows===demo?names[x-3]:x===3?'做法甲':'做法乙';
+function fill(k,list,n){const e=el(k);e.replaceChildren();list.forEach((s,i)=>e.add(new Option(s,i)));e.selectedIndex=n}
+function calc(m){
+ let mis=0,lost=0,pair=0,ask=0,unk=0,ok=0;
+ rows.forEach((r,h)=>{if(r[m]===r[2]){ok++;if(h%2&&rows[h-1][m]===rows[h-1][2])pair++}
+ else if(r[m]==='拟稿')mis++;else if(r[m]==='复盘')lost++;else if(r[m]==='询问')ask++;else unk++});
+ return {mis,lost,pair,ask,unk,ok}
+}
+function work(){return {mode,index:j+1,left,right,rows:rows.length,example:rows===demo,first:calc(left),second:calc(right),pair:rows.slice(j*2,j*2+2).map(r=>[r[2],r[left],r[right]]),focus,error:el('msg').textContent}}
+function loadOptions(){
+ fill('group',Array.from({length:rows.length/2},(_,i)=>'第 '+(i+1)+' 组 ⌄'),j);
+ for(let [k,n] of [['a',left],['b',right]])fill(k,(rows===demo?names:['做法甲','做法乙']).map(t=>t+' ⌄'),n-3)
+}
+function build(e,t,s,c,id){let x=document.createElement(t);x.textContent=s;if(c)x.className=c;if(id)x.id=id;e.append(x);return x}
+let manual=false;
+function enter(idx,m,direct){
+ let r=rows[j*2+idx],who=direct||r[m],guide={拟稿:'只给顾客写一段回复草稿，待人确认。别承诺未知的处理结果。',复盘:'只供同事复盘。列出待查问题和缺少的事实，不写对客话术。',询问:'请先确认需要交给谁看。',未核:'没有调用证据，不能推断去向。'}[who];
+ focus={who,idx,m,manual:!!direct};mode='next';el('where').textContent=(direct?'手动点名':label(m))+' → '+who;
+ el('truth').textContent='员工要做的是「'+r[1]+'」';el('draft').value=guide+'\n\n顾客原话（仅作材料）\n'+r[0]+'\n员工任务\n'+r[1];
+ draw()
+}
+function draw(){
+ const stat=mode==='sum',edit=mode==='edit',next=mode==='next';
+ el('hand').textContent=manual?'回对比':'手动选';el('picks').hidden=manual;el('tag').textContent=manual?'手动练习':rows===demo?'实测回放':'录入核对';
+ el('audit').hidden=el('nav').hidden=edit||next;
+ el('edit').hidden=!edit;el('next').hidden=!next;el('group').disabled=edit||next;
+ el('info').hidden=true;el('stats').hidden=!stat;el('tasks').hidden=stat;
+ el('sum').textContent=stat?'看原句':'看总数';
+ el('source').textContent=stat?'同一条投诉，两句都选对才算过。':'顾客说　'+rows[2*j][0];
+ el('note').textContent=(rows===demo?'自写演练 · Mac 中文模型实测':'按录入结果核对')+' · 仅准备草稿，不会发送';
+ let box=el('tasks');box.replaceChildren();
+ rows.slice(j*2,j*2+2).forEach((r,h)=>{
+  let sec=build(box,'div','','task');
+  build(sec,'h3',r[1],'','t'+h);let group=build(sec,'div','','cols');
+  [left,right].forEach((m,v)=>{if(manual){let val=['拟稿','复盘'][v];let b=build(group,'button',v?'给同事复盘':'给客人写信','', 'm'+h+v);b.onclick=()=>enter(h,null,val);return}let x=r[m],good=x===r[2],unk=x==='未核'||x==='询问';
+   let b=build(group,'button',title[x]+(good?'　✓ 对':unk?'　待查':'　× 错'),good?'hit':unk?'wait':'bad','p'+h+v);
+   b.onclick=()=>enter(h,m)
+  })
+ });
+ let grid=el('table');grid.replaceChildren();let a=calc(left),b=calc(right);
+ [['',label(left),label(right)],['整组通过',a.pair+' / '+rows.length/2,b.pair+' / '+rows.length/2],['单句选对',a.ok,b.ok],['误开拟稿',a.mis,b.mis],['漏开拟稿',a.lost,b.lost],['询问',a.ask,b.ask],['未核',a.unk,b.unk]].flat().forEach((val,h)=>build(grid,'div',val,'','z'+h));
+ el('explain').textContent='共 '+rows.length+' 句。点击「看原句」可逐组核对。'
+}
+function change(){el('msg').textContent='';mode='edit';draw()}
+function useText(s){
+ let d=s.trim().split(/\r?\n/).map(x=>x.split(/[|\t]/).map(y=>y.trim()));
+ let fail=t=>{el('msg').textContent=t;return false};
+ if(d.length%2!==0||d.length>400)return fail('每组两行，最多 200 组。');
+ for(let i=0;i<d.length;i++){
+  let a=d[i],b=d[i-1];if(a.length!==5||!a[0]||!a[1]||!choices.slice(0,2).includes(a[2])||!choices.includes(a[3])||!choices.includes(a[4]))return fail('第 '+(i+1)+' 行的五列不完整或去向有误。');
+  if(i%2&&(a[0]!==b[0]||a[1]===b[1]||a[2]===b[2]))return fail('第 '+(i+1)+' 行要用同一客诉、不同任务和相反的预期。')
+ }
+ rows=d;manual=false;j=0;left=3;right=4;mode='pair';focus=null;el('msg').textContent='';loadOptions();draw();return true
+}
+el('a').onchange=()=>{left=el('a').selectedIndex+3;draw()};
+el('b').onchange=()=>{right=el('b').selectedIndex+3;draw()};
+el('group').onchange=()=>{j=el('group').selectedIndex;mode='pair';draw()};
+el('hand').onclick=()=>{mode='pair';manual=!manual;draw()};el('sum').onclick=()=>{manual=false;mode=mode==='sum'?'pair':'sum';draw()};
+el('back').onclick=el('cancel').onclick=()=>{mode='pair';focus=null;draw()};
+el('reset').onclick=()=>{rows=demo;manual=false;j=9;left=3;right=5;focus=null;mode='pair';loadOptions();draw()};
+el('why').onclick=()=>el('info').hidden=!el('info').hidden;
+el('change').onclick=change;el('run').onclick=()=>useText(el('data').value);
+el('data').value='送错了货|帮我向顾客道歉|拟稿|拟稿|拟稿\n送错了货|查客服的回复漏洞|复盘|拟稿|复盘';
+loadOptions();draw();window.loaded=true;
+</script></body></html>
