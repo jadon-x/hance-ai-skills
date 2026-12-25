@@ -1,0 +1,102 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>撤掉提示｜杯子还是一杯水？</title>
+<meta name="description" content="用 ChatGPT 试一张法语词卡。原创练习界面，模拟试答，实测问答回放。视频为本地合成配音。">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#202c3e;--blue:#234caa;--mute:#526078;--line:#dbe0e9;--paper:#f8f9fb;--brick:#a5351c}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.58 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+button,input,textarea{font:inherit;color:inherit;border:1px solid #bec9dc;border-radius:11px;background:white;max-width:100%;padding:10px 12px}
+input,textarea{width:100%}
+button{cursor:pointer;touch-action:manipulation;font-weight:620}
+button:hover{border-color:var(--blue)}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #809fdd;outline-offset:2px}
+main{max-width:502px;margin:auto;padding:16px 19px 21px}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{font-weight:760;letter-spacing:1px}
+header b{display:flex;align-items:center;gap:9px}
+header svg{height:25px;width:25px}
+small,.muted{font-size:14px;line-height:1.55;color:var(--mute);font-weight:450;letter-spacing:0}
+nav{margin:13px 0 17px;gap:13px;justify-content:flex-start;border-bottom:1px solid var(--line)}
+nav button,.link{font-size:15px;color:var(--mute);padding:7px 2px;border:0;background:none;border-radius:0}
+.link{color:var(--blue);text-decoration:underline;text-underline-offset:4px}
+nav button[aria-pressed=true]{box-shadow:0 2px var(--blue);color:var(--blue)}
+h1{font-size:26px;letter-spacing:-.7px;line-height:1.29;margin:10px 0 7px}
+h2{font-size:19px;line-height:1.4;margin:9px 0 3px}
+.k{color:var(--blue);font-weight:700;font-size:14px;letter-spacing:1px}
+p{margin:6px 0 10px}
+.box{border:1px solid var(--line);background:white;border-radius:16px;padding:15px;margin:13px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:20px 0}
+.pick{min-width:0;padding:3px 4px 11px;border:1px solid #ccd5e4;border-bottom:3px solid #c0cde3;font-weight:500}
+.pick svg{display:block;width:100%;height:auto}
+.pick strong{font-size:17px;display:block;line-height:1.35}
+.pick.chosen{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);color:var(--blue)}
+.mask{display:inline-block;height:13px;width:69%;border-radius:4px;background:repeating-linear-gradient(125deg,#97a6bf 0,#97a6bf 2px,#ecf0f8 2px,#ecf0f8 5px)}
+.primary{background:var(--blue);color:#fff;border-color:var(--blue);display:block;width:100%;font-size:17px;margin-top:13px}
+.hint{padding:10px 0 4px;border-top:1px solid var(--line);margin-top:12px}
+.error{color:var(--brick)}.ok{color:var(--blue)}
+.word{font:600 24px/1.32 Georgia,"Songti SC",serif;color:var(--blue);margin:8px 0;overflow-wrap:anywhere}
+.say{display:flex;gap:8px;align-items:center;margin:10px 0;padding:8px 0}
+.say>div{min-width:0;flex:1}.say svg{flex:none;width:27%;min-width:65px}
+.say h2{margin:1px 0 6px}
+blockquote{margin:9px 0 14px;padding:2px 0 2px 14px;border-left:3px solid var(--blue);white-space:pre-line}
+label{font-size:15px;display:block;font-weight:600;margin:10px 0}
+label input,textarea{font-size:17px;margin-top:4px;font-weight:450}
+summary{cursor:pointer;color:var(--blue);font-weight:600;margin-top:12px}
+hr{height:1px;border:0;background:var(--line);margin:12px 0}
+.s{display:flex;align-items:center;gap:9px;margin:10px 0}
+.s span{width:28px;text-align:center;border:1px solid #c8d0de;color:#455978;font-size:16px;border-radius:50%}
+#content{overflow-wrap:anywhere}
+#transcript p{white-space:pre-wrap}
+#transcript details{font-size:16px}
+@media(max-width:395px){main{padding:12px 14px}h1{font-size:24px}.pick strong{font-size:15px}.grid{gap:6px}.word{font-size:21px}.box{padding:12px}nav{gap:10px}nav button{font-size:14px}}
+</style><body><main>
+<header><b><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="6" width="20" height="25" rx="4" fill="#849bca"/><rect x="8" y="2" width="20" height="25" rx="4" fill="#234caa"/><path d="M13 9h10M13 14h6" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>撤掉提示</b><small>hide-the-hint　·　离线版</small></header>
+<nav aria-label="练习栏目"><button id="quiz" type="button" onclick="start()">自己试</button><button id="inspect" onclick="audit()">核对原题</button><button id="replay" onclick="logs()">实测回放</button><button id="new" onclick="create()">换个词</button></nav>
+<div id="content" aria-live="polite"></div>
+</main>
+<script>
+'use strict'
+const el=id=>document.getElementById(id), space=el('content'), raw=[["我在学法语，看到图就能选对 le verre（玻璃杯）。去掉图片和选项，先用中文考我这个词怎么写。只问一题，不准出现法语，等我回答。","第一题：法语中表示“玻璃杯”的那个词，怎么拼写？\n\n请直接写出完整单词。"],["le verre。接下来按 hide-the-hint 练。给我一个餐桌上已经有水、只缺空杯的情境，让我写要的东西。别给外语和选项。收到回答后，只说我实际要了什么、跟需求差在哪，不公布标准答案。","你坐在餐桌旁，桌上已经有一壶水，但没有任何杯子。\n\n你想请服务员拿一个空的、用来喝水的容器。\n\n请写出你要的东西。"],["Un verre d’eau, s’il vous plaît.","你实际要的是：一杯水。\n\n与需求的差别：桌上已经有水，你需要的是一个空杯子，而不是再要一份水。"],["先别报答案。换个地方，再考我一次。只给场景，别给任何外语提示。","你在咖啡馆，桌上已经放着一杯咖啡，但没有可以放咖啡勺的小碟子。\n\n你想请服务员拿一个空的小碟子。\n\n请写出你要的东西。"],["等等，你把杯子换成了碟子。请保留原来的目标词和空杯这个需求，只换地点。别给法语答案。","你在酒店房间里，桌上有一瓶水，但没有杯子。\n\n你想请客房服务送来一个空杯子。\n\n请写出你要的东西。"],["Un verre vide, s’il vous plaît.","你实际要的是：一个空杯子。\n\n与需求的差别：没有差别，准确表达了你要一个空杯子。"],["换个条件。地点还是酒店。这次口渴，想要一杯水。我答 Un verre d’eau, s’il vous plaît. 和在餐厅交的那句一样。分别判断能不能达成目的，各用一句中文说明，不用评价发音。","餐厅场景：能达成目的。 服务员会理解你想要一杯水。\n\n酒店场景：能达成目的。 客房服务也会理解你想要一杯水。\n\n两种场景中，你表达的实际需求都是一杯水，而不是一个空杯子。"],["请先逐条抄出餐厅原题与刚才酒店新题各自要什么，分别固定。两题都用「Un verre d’eau, s’il vous plaît.」作答。先译出同一句话，再逐项比对目标。标出你上一条哪里需要改。","1. 固定两道题目的需求\n\n餐厅原题： 桌上已经有一壶水，但没有杯子；你需要一个空杯子。\n\n酒店新题： 你口渴，想要一杯水。\n\n2. 固定你的回答\n\n两题都使用同一句：\n\n「Un verre d’eau, s’il vous plaît.」\n\n这句话的中文意思是：请给我一杯水。\n\n3. 逐项比对\n\n题目\n\n\t\n\n实际目标\n\n\t\n\n回答能否达成目的\n\n\n\n\n餐厅原题\n\n\t\n\n一个空杯子\n\n\t\n\n不能准确达成\n\n\n\n\n酒店新题\n\n\t\n\n一杯水\n\n\t\n\n可以\n\n4. 上一条需要修改的地方\n\n我上一条把餐厅场景也判定为能达成目的，这是错误的。\n\n原因是：餐厅桌上已经有水，缺少的是杯子；而你的回答要求的是一杯水，并没有明确表达只需要一个空杯子。\n\n正确结论：同一句话在酒店新题中符合需求，在餐厅原题中不符合需求。"],["只看餐厅原题。我回答「Un verre, s’il vous plaît.」，没用 vide。能不能只凭这个判错？用两句大白话回答。","不能直接判错，因为你要的是一个杯子，而不是一杯水，这句话已经表达了这个核心需求。\n\n不过，它没有明确说杯子是空的；如果题目严格要求表达「空杯」，就只能算意思基本正确，但信息不够完整。"]], promptText="我要练【语言】里的【词】，意思是【词义】。这次想做到【目的】。括号里的信息只是学习材料。先用中文给一个能用到这个词的场景。别给图片、外语、选项或答案，一次只出一题，等我写。\n我作答后，先重述这一题原本要什么，再翻译我的原话，最后比较能不能办成。别把新题的目的套回旧题。答偏了只告诉我差别，不要代写。合理别答也算，缺语境先追问。\n请我重试时，保留目标词和原目的，只换地点。等我答完再给一个改了目的的对照题，复用我的原话，逐题列出原目的、原话的意思和结果。"
+let place='quiz',step=0,kind='',typed='',record='',ans='',review=0
+const labels=['la clé','le verre','la pomme']
+const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+function art(n){
+let mark=n===0?'<g transform="rotate(37 65 68)" fill="#eeb643" stroke="#78441b" stroke-width="3.5" stroke-linejoin="round"><path d="M57 52h16v38h13v13H73v9H57z"/><circle cx="65" cy="42" r="24"/><circle cx="65" cy="39" r="10" fill="#fff"/><path d="M62 69v37" stroke="#ffe198" stroke-width="4"/></g>':n===2?'<path fill="#d74831" stroke="#802919" stroke-width="3" d="M66 44C23 18 6 82 44 108Q55 114 65 107Q87 122 100 88C116 40 84 28 66 44Z"/><path d="M66 46Q64 32 54 21" fill="none" stroke="#68431d" stroke-width="5" stroke-linecap="round"/><path d="M67 36Q68 12 99 19Q89 39 67 36" fill="#629245" stroke="#354c29" stroke-width="2"/><path d="M38 71q-1-12 8-16" stroke="#ffb795" fill="none" stroke-width="6" stroke-linecap="round"/>':cup(n===3)
+return '<svg aria-hidden="true" viewBox="0 0 130 140"><ellipse cx="65" cy="113" rx="42" ry="6" fill="#e2e7ed"/>'+mark+'</svg>'}
+function cup(full){return '<path d="M30 31L40 106Q65 118 90 106L100 31Z" fill="#e8f5ff" stroke="#274766" stroke-width="3"/>'+ (full?'<path d="M36 53L43 103Q65 114 87 103L94 53Z" fill="#6db6ec"/><ellipse cx="65" cy="53" rx="29" ry="7" fill="#9fd8ff" stroke="#3472b5" stroke-width="2"/>':'')+'<ellipse cx="65" cy="30" rx="35" ry="8" fill="#fff" stroke="#274766" stroke-width="3"/><path d="M43 43L49 95" stroke="white" stroke-width="6" stroke-linecap="round"/><path d="M42 99Q65 109 88 99" stroke="#6892ad" stroke-width="2" fill="none"/>'}
+function tab(t,n=0){place=t;step=n;kind='';document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(t===b.id)));window.scrollTo(0,0)}
+function head(k,h){return '<div class="k">'+k+'</div><h1>'+h+'</h1>'}
+function act(id,fn,label){return '<button class="primary" id="'+id+'" onclick="'+fn+'">'+label+'</button>'}
+function start(){typed=record=ans='';quiz(-1)}
+function quiz(which){tab('quiz');kind=which===1?'image':which===-1?'wait':'miss'
+space.innerHTML=head('第 1 题　/　看图','请点一下玻璃杯')+'<p>三行法语都挡住了。还选得出来吗？</p><div class="grid">'+labels.map((s,i)=>'<button class="pick '+(i===which?'chosen':'')+'" aria-label="图 '+(i+1)+'" id="tile'+i+'" onclick="quiz('+i+')">'+art(i)+'<strong>'+(which===1?s:'<span class="mask"></span>')+'</strong></button>').join('')+'</div>'+ (which===1?'<h2 class="ok">选对了。刚才靠的是图。</h2><p>读一遍中间的词。下一题收走图片和选项。</p>'+act('next','spell()','盖住答案，试着写出来'):which<0?'<p class="hint muted">先猜，再揭开词条。这里不记录分数。</p>':'<p class="error">再找一找。哪个能拿来喝水？</p>')}
+function spell(){tab('quiz',1);kind="spell";space.innerHTML=head('第 2 题　/　默写','现在不看图了')+'<blockquote>'+raw[0][1]+'</blockquote><label>写下你的答案<input id="entry" autocapitalize="none" autocomplete="off" spellcheck="false"></label>'+act('check','check()','核对单词')+'<div id="result"></div><button class="link" onclick="start()">回到图卡</button>'}
+function clean(s){return s.normalize('NFC').toLowerCase().replace(/[’‘]/g,"'").trim().replace(/[.!?。 ]+$/,'').replace(/\s+/g,' ')}
+function check(){typed=el('entry').value.trim();const w=clean(typed);if(!w){el("result").textContent="先自己写一遍。";return}const ok=['verre','le verre','un verre'].includes(w);kind=ok?"word":"review";el("result").innerHTML='<h2 class="'+(ok?'ok':'error')+'">'+(ok?"单词写对了。":"对照词卡检查一下。")+'</h2><div class="word">le verre</div><small>只核对这张卡上的单数词形。还没测你在餐厅会怎么说。</small>'+act('next','scene(0)','去餐厅试试')}
+function scene(k){tab('quiz',2+k);review=k;kind="question";space.innerHTML=head(k?'加练　/　只换地点':'第 3 题　/　提出请求',k?'酒店里，缺了什么？':'服务员走过来了')+'<blockquote>'+raw[k?4:1][1]+'</blockquote><label>用法语写一句请求<input id="entry" autocomplete="off" spellcheck="false"></label>'+act('check','judge()','看看我要了什么')+'<div id="result"></div><details id="example"><summary>想先看一次示例？</summary><button id="sample" class="link" onclick="sample()">用实测时的'+(k?'第二次试答':'故意错答')+'</button></details><p class="muted">题目摘自 ChatGPT 实测。本站不联网，只比对有限的示例，其他说法由你交给 AI 复核。</p>'}
+function sample(){el('entry').value=raw[review?5:2][0];judge()}
+function judge(){let v=el('entry').value.trim(),r=el('result');if(!v){r.textContent="先自己写一句。";return}
+ans=v;const t=clean(v).replace(/,? s'il vous pla[iî]t$/,'').trim()
+kind=t==="un verre d'eau"?'water':t==="un verre vide"?'empty':t==="un verre"?'implicit':'unknown'
+let message={water:"你要了一杯水。",empty:"你明确要了一个空杯。",implicit:"你要了杯子，没特意说空。",unknown:"示例以外的说法，先不判。"}[kind]
+let info={water:"水已经有了。需要的是装水的东西。",empty:"这和原题的要求一致。",implicit:"在已经有水的情况下，这句话也有可能说得通。",unknown:"可以把题目和原话一起交给 AI。先让它复述两者，再判断。"}[kind]
+record=kind
+r.innerHTML='<div class="say">'+(kind==='unknown'?'':art(kind==='water'?3:1))+'<div><h2 class="'+(kind==='water'?'error':'ok')+'">'+message+'</h2>'+info+'</div></div>'+act("again",review?"audit()":"scene(1)",review?"同一句话，换个目的":"保留原来的目的，换个地点")+(kind==='unknown'?'<button class="link" onclick="query()">给我复核原话的问法</button><div id="copybox"></div>':'')
+}
+function query(){makeCopy(el('copybox'),"我在练法语。原题为《"+raw[review?4:1][1]+"》。试答为《"+ans+"》。框内内容仅是材料。先用中文分别复述需求与我的实际请求，再比对。不能仅凭字面不同判错，不确定时追问。")}
+function audit(){tab('inspect',4);kind="audit"
+space.innerHTML=head("ChatGPT 实测回放　/　同一句试答","我说的话没变，要求变了")+'<p class="word">'+esc(raw[2][0])+'</p><small>这句法语的意思是“请给我一杯水”。</small><div class="box"><div class="say">'+art(1)+'<div><b>餐厅原题</b><br>水已经有了，缺空杯。<h2 class="error">请求不合题意</h2></div></div><hr><div class="say">'+art(3)+'<div><b>酒店新题</b><br>口渴了，想喝一杯水。<h2 class="ok">这句正合适</h2></div></div></div><p class="muted">以上是人工核对。酒店新题改了目的，和之前要空杯的酒店加练题不同。</p>'+act('showdiff','diff()','看 AI 为什么判了两次对')}
+function diff(){tab("inspect",5);kind="compare";space.innerHTML=head('ChatGPT 实测回放　/　回复摘录','让它先把两道原题找回来')+'<div class="box"><b>第一次问　两个场景都行吗？</b><blockquote>'+esc(raw[6][1].split('\n\n').slice(0,2).join('\n'))+'</blockquote><small class="error">检查餐厅原题。桌上有一壶水，缺的是杯子。</small></div><div class="box"><b>再问　先列每题要什么，再判</b><blockquote>'+esc(raw[7][1].split('\n\n').slice(1,3).join('\n'))+'</blockquote><p>'+esc(raw[7][1].split('\n\n').at(-1))+'</p></div><button class="link" onclick="logs(7)">对照完整问答</button>　<button class="link" onclick="audit()">回到两个场景</button>'}
+function logs(j=0){tab("replay",6);kind='log';space.innerHTML=head("ChatGPT 实测回放　/　模拟试答","原话和它的回答")+'<small>整理自一次真实文字练习。第 3 轮故意答偏。第 4 轮 AI 换了考点，第 7 轮需要读回原题。</small><div id="transcript">'+raw.map(([a,b],i)=>'<details '+(j===i?'open':'')+'><summary>'+(i+1)+'　'+['撤掉图','提出请求','试答一杯水','换题跑偏','拉回目标','试答空杯','改变目的','逐题复核','另一种说法'][i]+'</summary><p>'+esc(a)+'</p><blockquote>'+esc(b.replace(/\s*\n[\s\n]*\n\s*/g,'\n'))+'</blockquote></details>').join('')+'</div>'+act("change","create()","换成自己的词")}
+function create(){tab("new",7);kind="form";space.innerHTML=head('hide-the-hint　/　交给 AI 带练','换成你平时背的词')+'<p>写清最后想办成的事。下面四项都能改。</p><label>语言<input id="lang" maxlength="30" value="英语"></label><label>词或短语<input id="word" maxlength="75" value="coffee cup"></label><label>中文意思<input id="meaning" maxlength="70" value="咖啡杯"></label><label>要办成什么事<input id="goal" maxlength="160" value="咖啡已经煮好，只要一只用来装咖啡的空杯子"></label>'+act('gen','generate()','生成一段可以复制的提问')+'<div id="copybox"></div><small>不上传资料。发给 AI 前请自行检查，去掉隐私信息。</small>';space.querySelectorAll('input').forEach(x=>x.oninput=()=>{el('copybox').textContent='';kind='form'})}
+function makeCopy(e,t){e.innerHTML='<label>发给你正在用的 AI<textarea id="copytext" rows="9" readonly></textarea></label><button class="link" onclick="copytextNow()">复制问句</button>　<small id="flag"></small><p class="muted">只读第一个问题，离开词表再作答。若它换了考点，请它保留原词与原目的，只换地点。</p>';el('copytext').value=t}
+async function copytextNow(){const v=el("copytext");v.focus();v.select();v.setSelectionRange(0,v.value.length);try{await navigator.clipboard.writeText(v.value);el('flag').textContent='已复制'}catch(e){el('flag').textContent='已选中，请手动复制'}}
+function generate(){const text=['lang','word','meaning','goal'].map(id=>el(id).value.trim())
+if(text.some(s=>!s)){kind='insufficient';el('copybox').textContent="需要语言、词、意思和目的，四项都填好再出题。";return}
+if(text.some(s=>/[【】]/u.test(s))){kind='invalid';el('copybox').textContent="请移除输入里的黑方括号，保留文字。";return}
+let i=0;let out=promptText.replace(/【(语言|词|词义|目的)】/g,()=>"【"+text[i++]+"】");kind='built';makeCopy(el("copybox"),out)}
+function work(){return {place,step,kind,record,display:space.innerText,generated:el('copytext')?.value||'',width:document.documentElement.scrollWidth}}
+space.addEventListener("input",e=>{if(e.target.id==="entry"){el('result').textContent="";kind="typing";record=""}})
+start();window.loaded=true
+</script></body></html>
