@@ -1,0 +1,53 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:"><title>迟到测试 · 比两幅游戏画面</title><style>
+*{box-sizing:border-box}body{font:16px/1.65 -apple-system,system-ui,sans-serif;color:#212b2a;background:#f8f7f3;margin:0}main{max-width:760px;margin:auto;padding:18px}h1{font:700 25px "Songti SC",serif}h2{font-size:19px;margin-bottom:.3em}p{margin:7px 0}small{font-size:14px;color:#576562}section{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:block;min-width:0;padding:10px;background:#fff;border:1px solid #d6d7d2}input{max-width:100%;font-size:14px}button{font-size:17px;border:none;color:white;background:#294842;padding:10px 34px;border-radius:6px;margin:14px 0;cursor:pointer}img{width:100%;display:block;margin:8px 0 0}img:not([src]),canvas[hidden]{display:none}canvas{width:100%;max-height:460px;object-fit:contain;background:#f5f2ed}#out{font-size:18px;font-weight:600;color:#893827}</style></head>
+<body><main><small>给小游戏作者的工具　/　只在本地运行</small>
+<h1>换了一条路，玩家看得出来吗？</h1>
+<p>选两张同尺寸 PNG。只换能走的位置，在同一秒截图。尽量固定镜头、阴影和背景，先裁掉计时器。</p>
+<section><label>第一条路<input id="first" type="file" accept="image/png"><img id="one" alt="第一张截图"></label><label>第二条路<input id="second" type="file" accept="image/png"><img id="two" alt="第二张截图"></label></section>
+<button id="test">比较</button><div role="status" id="out"></div>
+<canvas id="diff" hidden></canvas>
+<small id="note">红色标出画面里不同的地方。像素有差异，并不能证明玩家能看懂提示。</small>
+<h2>没有游戏？用同目录的屋顶小关试</h2>
+<p>打开 roof.html，选“小猫带路”，展开“设计者试验”。分别选左、右，时间都填 4。每次先点“停在这秒”，再点“存下画面”。回来比较两张图片。换成“留下踏脚”，再做一遍。</p>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id);
+let revision=0;
+function reset(){revision++;$('diff').hidden=true;$('out').textContent=''}
+async function diff(a,b){
+ let c=$('diff');c.hidden=true;
+ 
+ let w=a.width,h=a.height;
+ if(w!==b.width||h!==b.height)throw Error('尺寸不同，请用同一个窗口重新截两张，不能直接拉伸。');
+ if(!w||!h||w*h>10000000||w>8192||h>8192)throw Error('请使用不超过一千万像素、单边不超过 8192 像素的 PNG。');
+ c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});
+ function load(im){g.clearRect(0,0,w,h);g.drawImage(im,0,0);return g.getImageData(0,0,w,h).data}
+ let x=load(a),y=load(b),r=g.createImageData(w,h),n=0;
+ for(let k=0;k<x.length;k+=4){
+ let v=x[k]!==y[k]||x[k+1]!==y[k+1]||x[k+2]!==y[k+2]||x[k+3]!==y[k+3];
+ if(v)n++;
+ let bg=181+Math.floor((x[k]+x[k+1]+x[k+2])/13);
+ r.data[k]=v?195:bg;r.data[k+1]=v?38:bg;r.data[k+2]=v?33:bg;r.data[k+3]=255;
+ }
+ g.putImageData(r,0,0);return n;
+}
+for(let [file,view] of [['first','one'],['second','two']]){
+ $(file).onchange=()=>{
+  reset();let f=$(file).files[0],im=$(view);
+  if(im.src)URL.revokeObjectURL(im.src);
+  im.removeAttribute('src');
+  if(!f||f.type!=='image/png'||f.size>18000000){$('out').textContent='请选择不超过 18 MB 的 PNG';return}
+  im.src=URL.createObjectURL(f)
+ }
+}
+$('test').onclick=async()=>{
+ reset();let id=revision;
+ if(!$('one').src||!$('two').src){$('out').textContent='请先选择两张 PNG。';return}
+ try{
+  let images=await Promise.all(['first','second'].map(k=>createImageBitmap($(k).files[0]))); let n; try{n=await diff(images[0],images[1])}finally{images.forEach(im=>im.close())}
+  if(id!==revision)return;
+  $('diff').hidden=n===0;
+  $('out').textContent=n?n+' 个像素有变化。看红色位置，先排除无关的变化。':'两张图像素一样。确认路线真的换过，再判断这一帧有没有线索。';
+ }catch(e){if(id===revision)$('out').textContent=e.message||'图片无法解码，请换两张 PNG'}
+}
+</script></body></html>
