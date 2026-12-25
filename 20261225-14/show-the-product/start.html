@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;"><title>墨屿 · 电子藏书章</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f9;color:#242c43;font:16px/1.5 -apple-system,"PingFang SC",sans-serif;text-align:center}main{max-width:490px;margin:auto;padding:15px 18px}header{display:flex;align-items:center;justify-content:space-between;font-weight:700}small{font-weight:400;color:#586377}h1{font-size:29px;margin:42px auto 5px}p{margin:4px auto 22px;font-size:14px;color:#555f70}form{padding:20px;border:1px solid #e2e5ee;background:white;border-radius:16px;box-shadow:0 7px 18px #28324008}label{display:block;text-align:left;font-size:14px}input,button,a{font:inherit;border-radius:9px;width:100%;padding:12px;margin:7px auto;border:1px solid #d9dbe6}button,a{background:#394e90;border:none;color:white;text-decoration:none;cursor:pointer;display:block;font-weight:600}#error{color:#9f2b18}canvas{width:120px;margin:10px auto 0}a[hidden]{display:none}footer{font-size:13px;color:#586377;margin-top:24px}</style>
+<main><header>墨屿<small>藏书工具</small></header><h1>做一枚自己的藏书章</h1><p>输入喜欢的文字，保存透明印章图片。</p><form><label>印章文字 · 1 到 8 个汉字<input id="name" value="山海书房"></label><button>生成印章</button><div id="error" role="status"></div><div id="result"></div><a id="save" hidden>保存 PNG</a></form><footer>仅在本地生成　·　无需注册</footer></main>
+<script>
+'use strict';
+function makeSeal(raw){
+ const chars=Array.from(raw.trim());
+ if(!chars.length||chars.length>8||!chars.every(c=>/^[\u3400-\u9fff]$/.test(c)))return null;
+ const cv=document.createElement('canvas');cv.width=cv.height=600;
+ const c=cv.getContext('2d');c.fillStyle=c.strokeStyle='#b3291c';
+ c.lineWidth=18;c.lineJoin='round';c.strokeRect(21,21,558,558);
+ c.lineWidth=5;c.strokeRect(40,40,520,520);
+ c.textAlign='center';c.textBaseline='middle';
+ const n=chars.length, cols=n<=2?1:n<=6?2:3;
+ let j=0;
+ for(let i=0;i<cols;i++){
+  let rows=Math.ceil((n-j)/(cols-i)),cw=490/cols,ch=490/rows;
+  for(let k=0;k<rows;k++){
+   const letter=chars[j++]; c.save();c.translate(545-cw*(i+.5),55+ch*(k+.5));
+   c.scale(cw/198,ch/198);c.font='bold 204px "Songti SC","STSong","SimSun",serif';
+   let m=c.measureText(letter);
+   c.fillText(letter,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);c.restore();
+  }
+ }
+ let s=71; const rand=()=>((s=(s*16807)%2147483647)/2147483647);
+ c.globalCompositeOperation='destination-out';
+ for(let i=0;i<5100;i++)c.clearRect(rand()*600,rand()*600,rand()*3.4,rand()*3.4);
+ return cv;
+}
+function draw(){
+ let box=document.querySelector('#result'),key=document.querySelector('#name').value;
+ let cv=makeSeal(key);
+ box.replaceChildren();let a=document.querySelector('#save');
+ a.hidden=!cv;a.removeAttribute("href");
+ if(!cv){document.querySelector('#error').textContent='请填 1 到 8 个汉字，不带空格';return false}
+ document.querySelector('#error').textContent='';cv.setAttribute('aria-label',key.trim());box.appendChild(cv);
+ a.href=cv.toDataURL('image/png');a.download='bookplate.png';return true
+}
+</script><script>
+document.querySelector('form').onsubmit=e=>{e.preventDefault();draw()};
+document.querySelector('input').oninput=()=>{document.querySelector('#save').hidden=true;document.querySelector('#save').removeAttribute('href');document.querySelector('#result').replaceChildren()};
+</script></html>

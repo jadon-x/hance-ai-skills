@@ -1,0 +1,72 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;"><title>墨屿 · 电子藏书章</title><style>
+*{box-sizing:border-box}body{margin:0;color:#29251f;background:#f7f5ef;font:16px/1.5 -apple-system,"PingFang SC",sans-serif}main{max-width:520px;margin:auto;padding:17px 21px 22px}header,footer,.controls,.note{display:flex;align-items:center;justify-content:space-between}header{padding-bottom:12px;border-bottom:1px solid #aaa497}b,h1,.page{font-family:"Songti SC","STSong","SimSun",serif}b{font-size:19px;letter-spacing:4px}header small{font-size:10px;letter-spacing:2.5px}h1{font-weight:600;font-size:25px;margin:16px 0 13px;letter-spacing:2px}.page{height:263px;position:relative;background:linear-gradient(94deg,#e4dbc7 0,#faf7ec 1.8%,#d9ceb4 2.1%,#f7f1df 4%,#fffdf7 11%,#fffdf7 91%,#f8f5ea 99%,#f8f4e8);border:1px solid #d9d3c7;border-left:6px solid #534938;border-radius:1px 5px 3px 1px;box-shadow:0 2px 0 #fdfbf5,0 3px 0 #ccc4b7,0 5px 0 #fffcf6,0 6px 0 #dcd5c8,3px 10px 15px #58432112;overflow:hidden}
+.page:before{content:"";position:absolute;inset:17px 15px 17px 23px;border:1px solid #c5bdac;outline:1px solid #ded7c9;outline-offset:3px}
+.spine{position:absolute;left:4px;top:0;width:21px;height:100%;background:repeating-linear-gradient(180deg,transparent 0 32px,#9c8d6c 32px 33px,#fffef9 33px 36px,transparent 36px 64px)}
+#result{position:absolute;width:min(46%,145px);aspect-ratio:1;top:48%;left:47%;transform:translate(-50%,-50%) rotate(-6deg);mix-blend-mode:multiply}
+canvas{width:100%;height:100%}.folio{writing-mode:vertical-rl;position:absolute;left:13%;bottom:38px;font-size:11px;color:#766951;letter-spacing:2px}.title{position:absolute;top:17px;right:11%;background:#fffdf7;writing-mode:vertical-rl;letter-spacing:4px;padding:10px 3px 7px;border:1px solid #b6a98f;font-size:17px}.caption{position:absolute;bottom:27px;width:100%;text-align:center;color:#655e50;font:10px Georgia;letter-spacing:3px}
+.note{font-size:13px;margin:24px 0 6px;color:#665f52}.note label{font-size:15px;font-weight:600;color:#302b26}input{font:18px "Songti SC","SimSun",serif;padding:11px 9px;color:inherit;border-radius:2px;border:1px solid #aaa393;background:#fffefa;width:100%;min-width:0;letter-spacing:1px}input:focus{outline:2px solid #906851}a{display:block;background:#a82a1e;color:white;padding:13px 12px;text-align:center;font-size:15px;line-height:21px;white-space:nowrap;text-decoration:none;border-radius:2px;margin-left:9px}a[hidden]{display:none}
+#error{color:#96251d;font-size:14px}footer{font-size:12px;color:#71685d;margin-top:13px}
+@media(max-width:345px){main{padding:12px}b{font-size:17px}h1{font-size:22px}.page{height:236px}.title{right:10%;font-size:14px}.folio{left:14%}}
+
+html.compact main{padding:6px 15px}
+html.compact header,html.compact h1,html.compact footer,html.compact .note span,html.compact .caption{display:none}
+html.compact .page{height:clamp(120px,calc(var(--space) - 122px),205px)}
+html.compact .title{font-size:13px;top:12px;letter-spacing:2px}
+html.compact .folio{bottom:27px}
+html.compact #result{width:clamp(70px,calc(var(--space) - 182px),143px);top:50%}
+html.compact .note{margin:10px 0 2px}
+html.compact input{padding:7px}
+html.compact a{padding:9px 11px}
+</style>
+<main><header><b>墨屿</b><small>EX LIBRIS　/　01</small></header><h1>做一枚自己的藏书章</h1>
+<div class="page"><div class="spine"></div><span class="folio">开卷有益</span><span class="title">藏书印</span><div id="result"></div><span class="caption">EX LIBRIS</span></div>
+<div class="note"><label for="name">换成你的字</label><span>1 到 8 个汉字</span></div>
+<div class="controls"><input id="name" value="山海书房" autocomplete="off"><a id="save" hidden>保存 PNG</a></div>
+<div id="error" role="status"></div><footer>只保存透明底红印，书页仅作预览。<span>本地生成</span></footer></main>
+<script>
+'use strict';
+function makeSeal(raw){
+ const chars=Array.from(raw.trim());
+ if(!chars.length||chars.length>8||!chars.every(c=>/^[\u3400-\u9fff]$/.test(c)))return null;
+ const cv=document.createElement('canvas');cv.width=cv.height=600;
+ const c=cv.getContext('2d');c.fillStyle=c.strokeStyle='#b3291c';
+ c.lineWidth=18;c.lineJoin='round';c.strokeRect(21,21,558,558);
+ c.lineWidth=5;c.strokeRect(40,40,520,520);
+ c.textAlign='center';c.textBaseline='middle';
+ const n=chars.length, cols=n<=2?1:n<=6?2:3;
+ let j=0;
+ for(let i=0;i<cols;i++){
+  let rows=Math.ceil((n-j)/(cols-i)),cw=490/cols,ch=490/rows;
+  for(let k=0;k<rows;k++){
+   const letter=chars[j++]; c.save();c.translate(545-cw*(i+.5),55+ch*(k+.5));
+   c.scale(cw/198,ch/198);c.font='bold 204px "Songti SC","STSong","SimSun",serif';
+   let m=c.measureText(letter);
+   c.fillText(letter,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);c.restore();
+  }
+ }
+ let s=71; const rand=()=>((s=(s*16807)%2147483647)/2147483647);
+ c.globalCompositeOperation='destination-out';
+ for(let i=0;i<5100;i++)c.clearRect(rand()*600,rand()*600,rand()*3.4,rand()*3.4);
+ return cv;
+}
+function draw(){
+ let box=document.querySelector('#result'),key=document.querySelector('#name').value;
+ let cv=makeSeal(key);
+ box.replaceChildren();let a=document.querySelector('#save');
+ a.hidden=!cv;a.removeAttribute("href");
+ if(!cv){document.querySelector('#error').textContent='请填 1 到 8 个汉字，不带空格';return false}
+ document.querySelector('#error').textContent='';cv.setAttribute('aria-label',key.trim());box.appendChild(cv);
+ a.href=cv.toDataURL('image/png');a.download='bookplate.png';return true
+}
+</script><script>
+const field=document.querySelector('#name');
+field.addEventListener('input',e=>{if(!e.isComposing)draw()});
+field.addEventListener('compositionend',draw);draw();
+
+function compactHeight(){
+ const h=Math.round(window.visualViewport?.height || innerHeight);
+ document.documentElement.style.setProperty('--space',h+'px');
+ document.documentElement.classList.toggle('compact',h<455);
+}
+compactHeight();window.addEventListener('resize',compactHeight);window.visualViewport?.addEventListener('resize',compactHeight);
+</script></html>

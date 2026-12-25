@@ -4,6 +4,14 @@
 
 ## 选一个问题试试
 
+### [用 AI 做工具首页，怎么让人第一眼看见产品？](20261225-14/show-the-product)
+
+点开 index.html，选 Download raw file，下载后用浏览器打开。把“山海书房”换成“韩策藏书”，看红印怎样跟着变。保存的是透明底印章。想比较第一版和只换字体配色的版本，再分别下载 start.html 和 restyle.html。三个文件均能单独打开。
+
+用自己的项目试时，把 SKILL.md 和可信的本地网页副本交给编程助手，告诉它访客想拿到什么、用在哪儿。先用公开样例，不能悄悄运行收费或联网操作。印章示例仅作个人藏书装饰。
+
+
+
 ### [我想让 AI 像第一次用网页的人，把按钮和表单试一遍](20261225-13/check-my-export)
 
 下载这一期目录。需要有 Swift 命令行工具的 Mac。在该目录终端运行 `swift run.swift before.html plan.json first`，打开 first 文件夹里的 report.html，再打开 13.svg。第一次会提示一处待核，退出码为 1。改用 `swift run.swift after.html plan.json second`，再看开映时间和票根有没有一起保住。before.html 是早前公开的海报试色页，after.html 只改本地副本。
