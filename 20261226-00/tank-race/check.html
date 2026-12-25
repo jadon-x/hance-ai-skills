@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>哪只桶先空？</title><style>
+*{box-sizing:border-box}body{margin:0;background:white;color:#182e3c;font:16px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}main{margin:auto;max-width:510px;padding:10px 12px 8px}header,nav,section,footer{display:flex;align-items:center;justify-content:space-between;gap:6px}b{font-size:21px;letter-spacing:-.5px}small{font-size:13px;color:#566975}canvas{width:100%;display:block;aspect-ratio:426/229}button,input{font:inherit;color:inherit;background:#fff;border:1px solid #afbdc5;border-radius:8px;height:35px;padding:2px 8px;cursor:pointer}button:active{background:#e6f4fa}#play{background:#174765;color:white;border:0;min-width:64px}input[type=range]{width:100%;min-width:42px;flex:1;accent-color:#155077;margin:0}input[type=number]{width:62px;font-weight:bold;text-align:center;padding:0 1px;border-color:#9dabb1;height:31px}input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+section{padding:8px 0 5px;border-top:1px solid #dae1e4}label{white-space:nowrap}@media(max-width:365px){section{flex-wrap:wrap}label{display:flex;justify-content:space-between;align-items:center;width:100%}}nav{margin:6px 0 8px}output{display:block;font-size:18px;font-weight:600;text-align:center;background:#f1f5f7;border-radius:6px;padding:6px 0;color:#143e52}#info{color:#506675;text-align:center;font-size:13px;margin:4px 0 0}footer{margin-top:5px;justify-content:center}footer button{flex:1;font-size:15px;padding:0 4px}button[aria-pressed=true]{color:#a03329;border-color:#b35751}#fail{color:#ae3027}
+@media(max-width:398px){main{padding:8px}label,nav button,footer button{font-size:14px}input[type=number]{width:49px}b{font-size:19px}small,#info{font-size:12px}output{font-size:16px}}
+</style><main><header><b>哪只桶先空？</b><small>各 100 升 · 同样的底孔</small></header>
+<canvas id="scene" width="1278" height="687" aria-label="两只直桶水位及垫高示意"></canvas>
+<output id="out" aria-live="polite"></output>
+<nav><button id="play">放水</button><input type="range" id="time" min="0" max="1000" value="0" aria-label="拖动放水进度"><button id="mid">半程</button><button id="end">看结果</button></nav>
+<section><label>右台垫高 <input id="lift" type="number" min="0" max="1.5" step="0.1" value="1"> 米</label><label>右桶初始水深 <input id="deep" type="number" min=".5" max="2" step=".1" value="1"> 米</label></section>
+<footer><button id="reset">恢复原题</button><button id="measure" aria-pressed="false">量水深</button><button id="thin">换瘦高桶</button></footer>
+<div id="info">敞口直桶 · 理想模拟 · 缩时播放 · 桶宽为示意</div></main>
+<script>
+const el=id=>document.getElementById(id),c=el('scene').getContext('2d');
+c.scale(3,3);
+let time=0,running=false,start=0,raf,depth=1,lift=1,guide=false,state;
+const ink='#183548',blue='#1973a1',rust='#b43226',grey='#647984';
+function line(x,y,a,b,color=ink,n=1.6){c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.strokeStyle=color;c.lineWidth=n;c.stroke()}
+function label(s,x,y,size=15,col=ink,bold=550,align='center'){c.font=bold+' '+size+'px -apple-system,"PingFang SC",sans-serif';c.fillStyle=col;c.textAlign=align;c.fillText(s,x,y)}
+function tank(x,h,p,name){
+ const base=188-44*p,high=44*h,width=77/Math.sqrt(h),L=x-width/2,R=x+width/2;
+ const T=1/Math.sqrt(h),frac=Math.max(0,1-time/T)**2,level=base-high*frac,empty=time>=T-1e-9;
+ const vol=frac*100,lit=empty?'已空':vol<.05?'< 0.1 升':Number(vol.toFixed(1))+' 升';
+ c.fillStyle='#f1f3f3';c.fillRect(L-8,base+5,width+16,211-base);
+ for(let dir of [-1,1]){let px=x+(width/2+5)*dir;line(px,base+3,px,216,grey,2);line(px-dir*12,base+3,px+dir*5,base+3,ink,3)}
+ if(p>0){label('垫高 '+p+'米',x+width/2+10,base+24,13,grey,550,'left')}
+ c.fillStyle='#a7ddf4';c.fillRect(L,level,width,base-level);
+ if(!empty){line(L,level,R,level,blue,2)}
+ line(L,base-high-8,L,base,ink,2.5);line(R,base-high-8,R,base,ink,2.5);
+ line(L-1,base,x-3,base,ink,2.5);line(x+3,base,R+1,base,ink,2.5);
+ line(x-3,base,x-3,base+6,ink,1.5);line(x+3,base,x+3,base+6,ink,1.5);
+ if(time>0&&!empty){
+  let v=Math.sqrt(h*frac),drop=216-base-6;
+  for(let y=0;y<drop;y+=1){let a=5*Math.pow(v*v/(v*v+Math.max(.02,y/44)),.25);line(x,base+6+y,x,Math.min(216,base+7+y),blue,Math.max(.55,a))}
+  for(let i=0;i<4;i++){let z=(time*9+i*.31)%1;c.fillStyle=blue;c.beginPath();c.arc(x+(i%2?-1:1)*(3+z*13),216-24*z*(1-z),1.3,0,Math.PI*2);c.fill()}
+ }
+ label(name+'  '+lit,x,base-high-16,17,ink,650);
+ if(guide&&!empty){
+  const xx=R+10;
+  for(let y of [base,level])line(xx-5,y,xx+5,y,rust,2);
+  line(xx,base,xx,level,rust,2.5);
+  let v=h*frac,tx=v<.005?'<.01':String(+v.toFixed(2));
+  label(tx+'米',xx+6,(base+level)/2+5,14,rust,630,'left')
+ }
+ return {T,h,p,vol,empty}
+}
+function work(){return state}
+function render(){
+ c.clearRect(0,0,426,229);
+ line(12,217,414,217,'#98a6ae',1.5);
+ let a=tank(90,1,0,'左'),b=tank(291,depth,lift,'右');
+ el('time').value=Math.round(1000*time/Math.max(1,b.T));
+ el('out').textContent=!time?'左桶水深 1 米，右桶水深 '+depth+' 米':!a.empty&&!b.empty?(+el('time').value===500?'半程　左 ':'还剩　左 ')+a.vol.toFixed(1)+' 升　右 '+b.vol.toFixed(1)+' 升':a.T===b.T?'两桶同时空了':(a.T<b.T?'左桶':'右桶')+'先空，用时是另一桶的 '+(100*Math.min(a.T,b.T)/Math.max(a.T,b.T)).toFixed(1)+'%';
+ state={a,b,time,guide,error:false,result:el('out').textContent}
+}
+function stop(){clearTimeout(raf);running=false;el('play').textContent='放水'}
+function seek(z){stop();time=Math.max(0,Math.min(1,z))*Math.max(1,1/Math.sqrt(depth));render()}
+function change(){
+ stop();
+ const bad=['lift','deep'].some(id=>el(id).value===''||!el(id).validity.valid);
+ for(let id of ['time','play','end','mid'])el(id).disabled=bad;
+ if(bad){c.clearRect(0,0,426,229);label('垫高 0 至 1.5 米，水深 0.5 至 2 米',213,112,18,rust);el('out').textContent='请按 0.1 米递增填写完整数值';state={error:true};return}
+ lift=+el('lift').value;depth=+el('deep').value;seek(0)
+}
+el('lift').oninput=el('deep').oninput=change;
+el('reset').onclick=()=>{el('lift').value=1;el('deep').value=1;guide=false;el('measure').setAttribute('aria-pressed','false');change()};
+el('measure').onclick=()=>{guide=!guide;el('measure').setAttribute('aria-pressed',String(guide));if(!state.error)render()};
+el('thin').onclick=()=>{el('deep').value=2;change()};
+el('time').oninput=e=>seek(e.target.value/1000);
+el('mid').onclick=()=>seek(.5);
+el('end').onclick=()=>seek(1);
+el('play').onclick=()=>{
+ if(running){stop();return}
+ let max=Math.max(1,1/Math.sqrt(depth));
+ if(time>=max)time=0;
+ running=true;el('play').textContent='暂停';start=performance.now()-time*8000/max;
+ function frame(t){if(!running)return;time=Math.max(0,Math.min(max,(t-start)*max/8000));render();if(time<max)raf=setTimeout(()=>frame(performance.now()),33);else stop()}
+ raf=setTimeout(()=>frame(performance.now()),33)
+};
+change();window.loaded=true
+</script></html>
