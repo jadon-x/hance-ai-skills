@@ -4,6 +4,14 @@
 
 ## 选一个问题试试
 
+### [我想让 AI 像第一次用网页的人，把按钮和表单试一遍](20261225-13/check-my-export)
+
+下载这一期目录。需要有 Swift 命令行工具的 Mac。在该目录终端运行 `swift run.swift before.html plan.json first`，打开 first 文件夹里的 report.html，再打开 13.svg。第一次会提示一处待核，退出码为 1。改用 `swift run.swift after.html plan.json second`，再看开映时间和票根有没有一起保住。before.html 是早前公开的海报试色页，after.html 只改本地副本。
+
+需要让 AI 适配自己的本地网页时，先读 SKILL.md。只用受信任的自有离线文件和测试数据，不拿真实用户操作做实验。
+
+
+
 ### [构图练习，灯塔怎么长在头顶了？](20261225-12/step-and-frame)
 
 点 lab.html，点 Download raw file，下载后用浏览器打开。先猜往哪边走，再试“往左走”“往右走”。换到“船在左”再试一次。点“比较右移”检查离开人物之后，塔顶和桅杆之间还剩多少空隙。它是本地互动练习，不需要安装，不读取照片。

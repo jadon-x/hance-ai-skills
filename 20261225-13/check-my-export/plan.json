@@ -1,0 +1,132 @@
+[
+  {
+    "click": "#settings summary",
+    "name": "展开自定义"
+  },
+  {
+    "set": {
+      "#heading": "圣诞放映",
+      "#place": "西楼小剧场",
+      "#in": "19:15",
+      "#begin": "20:00",
+      "#custom": "#EC500F",
+      "#light": "#FFF8ED",
+      "#dark": "#241522"
+    },
+    "name": "填写七个字段"
+  },
+  {
+    "click": "#apply",
+    "expect": {
+      "#when2": "20:00 开映",
+      "#poster": "圣诞放映",
+      "#note": "已试排"
+    },
+    "capture": "yes",
+    "name": "生成第一版"
+  },
+  {
+    "click": "#purple",
+    "expect": {
+      "#purple": "true"
+    }
+  },
+  {
+    "click": "#mint",
+    "expect": {
+      "#mint": "true"
+    }
+  },
+  {
+    "click": "#orange",
+    "expect": {
+      "#orange": "true"
+    }
+  },
+  {
+    "click": "#night",
+    "expect": {
+      "#night": "true"
+    }
+  },
+  {
+    "click": "#paper",
+    "expect": {
+      "#paper": "true"
+    }
+  },
+  {
+    "click": "#toggle",
+    "expect": {
+      "#toggle": "true"
+    }
+  },
+  {
+    "click": "#zone",
+    "expect": {
+      "#zone": "true"
+    }
+  },
+  {
+    "click": "#repair",
+    "expect": {
+      "#result": "达到 4.5"
+    },
+    "capture": "yes"
+  },
+  {
+    "click": "#export",
+    "name": "先试排再下载",
+    "download": "20:00 开映"
+  },
+  {
+    "set": {
+      "#begin": "20:30"
+    },
+    "name": "临时推迟半小时",
+    "capture": "yes"
+  },
+  {
+    "click": "#export",
+    "download": "20:30 开映",
+    "name": "改完直接下载，检查时间",
+    "capture": "yes"
+  },
+  {
+    "click": "#apply",
+    "expect": {
+      "#when2": "20:30 开映"
+    },
+    "name": "按试排",
+    "capture": "yes"
+  },
+  {
+    "click": "#export",
+    "download": "20:30 开映",
+    "name": "再下载核对"
+  },
+  {
+    "set": {
+      "#in": "21:00"
+    }
+  },
+  {
+    "click": "#apply",
+    "expect": {
+      "#note": "未替换"
+    },
+    "name": "入场晚于开映要拒绝"
+  },
+  {
+    "click": "#reset",
+    "expect": {
+      "#poster": "屋顶放映",
+      "#begin": "20:00"
+    },
+    "name": "恢复样例"
+  },
+  {
+    "click": "details:not(#settings) summary",
+    "name": "打开使用说明"
+  }
+]

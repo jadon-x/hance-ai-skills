@@ -1,0 +1,133 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>屋顶放映 · 海报试色</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.42 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#f6f5f2;color:#222224;margin:0;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:530px;padding:0 14px 25px}header,.flex,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:7px}
+header{height:39px;font-size:15px;border-bottom:1.7px solid #252528}
+small{color:#605f5a;font-size:13px}button{min-height:34px;border:1px solid #c3c0b9;border-radius:6px;font:inherit;font-size:15px;color:inherit;padding:5px 7px;background:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid #08725f}button:active{transform:translateY(1px)}.on{background:#282827;color:white;border-color:#282827}
+nav{margin:8px 0}nav button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px}
+i{width:13px;height:13px;border:1px solid #0002;border-radius:50%;display:inline-block}
+#poster{background:white;box-shadow:0 1px 3px #17171718;margin:0 0 10px}#poster svg{display:block;width:100%;height:auto}
+#controls{margin-top:7px}#controls button{font-size:14px;padding:6px 7px;flex:1}#controls #toggle{flex:1.75}#controls #zone{flex:1.32}
+#readout{border-top:1px solid #d0cec8;margin-top:10px;padding-top:8px}#score{font-size:18px;font-weight:650}#result{font-size:16px;font-weight:620}
+#reason{font-size:15px;line-height:1.45;margin:3px 0 0}#code{font:13px/1.4 ui-monospace,monospace;color:#686460;margin:6px 0 0}
+#work{min-height:444px}#more{margin:12px 0}#more button{flex:1}details{padding:9px 0;border-top:1px solid #cecbc4}summary{font-weight:bold;cursor:pointer}p{margin:8px 0}label{display:block;margin:8px 0 3px}input{border:1px solid #c6c4bf;border-radius:5px;background:white;font:inherit;padding:6px;width:100%;color:#282827}
+#note{color:#88351a}.ok{color:#146450}.fail{color:#962d1b}.hint{font-size:14px}
+@media(max-width:350px){main{padding:0 8px 20px}#controls button{padding:6px 2px;font-size:13px}}
+</style>
+<main>
+<div id="work">
+<header><b>活动海报　/　试色</b><small id="tag">本地样例 · 纯色小字</small></header>
+<nav><button id="orange"><i></i>橙</button><button id="purple"><i></i>紫</button><button id="mint"><i></i>薄荷绿</button></nav>
+<div id="poster"></div>
+<div id="controls" class="flex"><button id="paper">浅底</button><button id="night">深底</button><button id="toggle">只改时间字</button><button id="zone">放进票根</button></div>
+<div id="readout"><div class="row"><span id="score"></span><span id="result"></span></div><p id="reason"></p><p id="code"></p></div>
+</div>
+<div class="flex" id="more"><button id="repair">按实际底色选字</button><button id="export">下载当前海报</button></div>
+<details id="settings"><summary>换我的文案和品牌色</summary>
+<label>活动名（最多 6 字）<input id="heading" maxlength="6" value="屋顶放映"></label>
+<label>地点（最多 7 字）<input id="place" maxlength="7" value="东楼天台"></label>
+<div class="row"><label>入场<input id="in" value="19:30" maxlength="5"></label><label>开映<input id="begin" value="20:00" maxlength="5"></label></div>
+<label>替换第一枚主色（六位色码）<input id="custom" value="#FF681F" maxlength="18"></label>
+<div class="row"><label>浅底<input id="light" value="#FFF9EF"></label><label>深底<input id="dark" value="#191924"></label></div>
+<button id="apply">试排</button> <button id="reset">恢复样例</button><p role="status" id="note"></p>
+</details>
+<details><summary>使用说明和限制</summary>
+<p>先选主色和背景。第一版让时间字跟随主色。“只改时间字”把时间改成与页面底色相反的深色或浅色。还原可重新检查。试试改后再放进同色票根。页面和票根未必一样，点“按实际底色选字”比较两个备选文字色。</p>
+<p>时间下方仅支持不透明纯色。通道值转成线性 sRGB 后计算相对亮度。亮值加 0.05 除以暗值加 0.05，先比较 4.5 再显示两位小数。参考 WCAG 2.2 普通文字的对比度要求。这里只检查时间一行。颜色偏好、屏幕眩光、其他文字和印刷效果另验。</p>
+<p>本页只在本机运行，不会调用模型。下载的是当前 SVG 矢量图，使用设备字体。请先预览时间、地点和换行。样例是虚构的放映活动。</p></details>
+</main>
+<script>
+const el=id=>document.getElementById(id),ns='http:'+String.fromCharCode(47,47)+'www.w3.org/2000/svg';
+const initial=['屋顶放映','东楼天台','19:30','20:00','#FF681F','#FFF9EF','#191924'],fields=['heading','place','in','begin','custom','light','dark'];
+let cfg=initial.slice(),idx=0,night=false,edit=false,ticket=false,fix=false;
+const colors=()=>[cfg[4],'#6437CC','#43D5A1'];
+function lum(s){
+ const v=s.slice(1).match(/../g).map(h=>parseInt(h,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+ return .2126*v[0]+.7152*v[1]+.0722*v[2]
+}
+function ratio(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+function values(){
+ const paper=night?cfg[6]:cfg[5],ink=night?cfg[5]:cfg[6],sun=colors()[idx],base=ticket?sun:paper;
+ const winner=ratio(cfg[5],base)>ratio(cfg[6],base)?cfg[5]:cfg[6];
+ const type=fix?winner:edit?ink:sun;
+ return {paper,ink,sun,base,type,r:ratio(type,base)}
+}
+function add(parent,tag,props={},text){
+ const a=document.createElementNS(ns,tag);
+ for(const [k,v] of Object.entries(props))a.setAttribute(k,String(v));
+ if(text!==undefined)a.textContent=text;parent.append(a);return a
+}
+function paint({paper,ink,sun,base,type}){
+ const wrap=el('poster');wrap.replaceChildren();
+ const s=add(wrap,'svg',{viewBox:'0 0 368 237',width:736,height:474,role:'img','aria-label':cfg.slice(0,4).join(' ')});
+ const rect=(x,y,width,height,fill)=>add(s,'rect',{x,y,width,height,fill});
+ const text=(x,y,size,txt,color,extra={})=>add(s,'text',{x,y,fill:color,'font-size':size,'font-weight':650,'font-family':'PingFang SC, sans-serif',...extra},txt);
+ const path=(d,fill)=>add(s,'path',{d,fill});
+ rect(0,0,368,237,paper);
+ text(16,23,10,'ROOFTOP    /    CINEMA',ink,{'letter-spacing':1.6});
+ text(16,66,cfg[0].length>4?30:39,cfg[0],ink,{'letter-spacing':1});
+ text(18,91,15,cfg[1],ink,{'letter-spacing':2});
+ add(s,'circle',{cx:282,cy:90,r:68,fill:sun});
+ for(let y=104;y<=150;y+=8)rect(210,y,146,1+(y-104)/11,paper);
+ for(let i=0;i<4;i++)add(s,'path',{d:'M'+(161+i*11)+' '+(99-i*6)+' q4 -3 8 0 q2 -6 8 -6',stroke:ink,'stroke-width':1.45,fill:'none'});
+ path('M0 151 H14 V135 H34 V147 H46 V126 H68 V140 H84 V106 H114 V138 H139 V156 H146 V136 H164 V145 H183 V126 H196 V119 H213 V135 H241 V156 H253 V147 H270 V117 H293 V134 H313 V142 H320 V106 H342 V138 H352 V130 H368 V176 H0 Z',ink);
+ path('M80 106 L99 99 L118 106 Z M269 117 L281 105 L294 117 Z',ink);
+ for(const [x,y,h] of [[63,107,25],[98,88,15],[331,81,26],[287,91,25]]){rect(x,y,1.6,h,ink);rect(x-5,y+3,11,1.6,ink)}
+ for(const [x,y] of [[19,140],[50,133],[59,133],[89,115],[100,115],[89,125],[153,142],[189,131],[199,131],[229,142],[276,126],[285,126],[324,113],[333,113],[333,124],[356,136]])rect(x,y,4,4,paper);
+ for(let x=8;x<362;x+=16)rect(x,165,8,5,paper);
+ rect(0,176,368,61,base);
+ for(const x of [0,368])add(s,'circle',{cx:x,cy:205,r:5,fill:ticket?paper:ink});
+ add(s,'path',{d:'M184 188 V225',stroke:type,'stroke-width':1.3,'stroke-dasharray':'3 4',fill:'none'});
+ text(92,213,18,cfg[2]+' 入场',type,{'text-anchor':'middle',id:'when1'});
+ text(276,213,18,cfg[3]+' 开映',type,{'text-anchor':'middle',id:'when2'});
+}
+function draw(){
+ const v=values();paint(v);
+ ['orange','purple','mint','paper','night','toggle','zone'].forEach((k,i)=>{
+ const z=[idx===0,idx===1,idx===2,!night,night,edit||fix,ticket][i];
+ el(k).className=z?'on':'';el(k).setAttribute('aria-pressed',String(z));if(i<3)el(k).querySelector('i').style.backgroundColor=colors()[i]});
+ el('toggle').textContent=edit||fix?'还原时间字':'只改时间字';
+ el('zone').textContent=ticket?'撤出票根':'放进票根';
+ el('score').textContent='时间字　'+v.r.toFixed(2)+' ∶ 1';
+ el('result').textContent=v.r>=4.5?'达到 4.5':'未到 4.5';el('result').className=v.r>=4.5?'ok':'fail';
+ el('reason').textContent=(ticket?'时间在票根上。':'时间在页面底色上。')+(v.r<4.5?(fix?'两种字都没过，先换底色。':ticket?'试试按实际底色选字。':'换主色或只改时间字。'):'请再核对入场和开映。');
+ el('code').textContent='字 '+v.type+'　底 '+v.base;
+}
+['orange','purple','mint'].forEach((k,i)=>el(k).onclick=()=>{idx=i;draw()});
+el('paper').onclick=()=>{night=false;draw()};el('night').onclick=()=>{night=true;draw()};
+el('toggle').onclick=()=>{edit=!(edit||fix);fix=false;draw()};el('zone').onclick=()=>{ticket=!ticket;draw()};
+el('repair').onclick=()=>{fix=true;draw()};
+function apply(){
+ const x=fields.map(k=>el(k).value.trim()),ok=x.slice(4).every(t=>/^#[0-9a-f]{6}$/i.test(t));
+ if(!ok||!x[0]||!x[1]||x[0].length>6||x[1].length>7||!x.slice(2,4).every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t))||x[2]>=x[3]||lum(x[5])<=lum(x[6])){
+ el('note').textContent='未替换。请填同日先后时间、六位纯色色码和可区分的浅深底。';return}
+ cfg=x;idx=0;night=edit=ticket=fix=false;
+ el('orange').lastChild.textContent=cfg[4]===initial[4]?'橙':'自选';
+ el('tag').textContent=cfg.join()===initial.join()?'本地样例 · 纯色小字':'本地试排 · 纯色小字';
+ el('note').textContent='已试排，请回到页顶核查。';draw()
+}
+el('apply').onclick=apply;el('reset').onclick=()=>{fields.forEach((k,i)=>el(k).value=initial[i]);apply()};
+function serialize(){return new XMLSerializer().serializeToString(el('poster').firstChild)}
+el('export').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([serialize()],{type:'image/svg+xml'}));a.setAttribute('href',url);a.download='poster.svg';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),6000)};
+
+// 只在这份演示副本修正。换文案时保留票根、主题等原选择。非法输入不产出文件。
+const savePoster=el('export').onclick;
+const dirty=()=>fields.some((k,i)=>el(k).value.trim()!==cfg[i]);
+fields.forEach(k=>el(k).addEventListener('input',()=>{
+ el('note').textContent=dirty()?'改动还没显示。下载时会先检查并更新。':'';
+}));
+const refresh=()=>{
+ const old=[idx,night,edit,ticket,fix];
+ const textOnly=fields.slice(4).every((k,i)=>el(k).value.trim()===cfg[i+4]);
+ apply();
+ if(dirty()){el('note').textContent='未替换。请检查时间、文字和颜色，再试一次。';return false}
+ if(textOnly){[idx,night,edit,ticket,fix]=old;draw()}
+ return true
+};
+el('apply').onclick=refresh;
+el('export').onclick=()=>{if(!dirty()||refresh())savePoster()};
+draw();window.ready=true;
+</script></html>
