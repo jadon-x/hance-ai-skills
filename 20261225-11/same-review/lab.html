@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>给谁发证？ · 核对两份下载名单</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#fff;max-width:540px;font:16px/1.45 system-ui;color:#232625;font-variant-numeric:tabular-nums}main{padding:15px 16px 12px}h1{font-size:1.28em;letter-spacing:-.02em;margin:0 0 .6em;line-height:1.25}small{font-size:.78em;color:#636960}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.4em}button{font:inherit;line-height:1.35;font-weight:600;color:inherit;border:0;background:#f1f1ef;border-radius:6px;cursor:pointer;padding:.4em .5em}nav{display:flex;gap:.2em;margin:.4em 0}nav button{flex:1;font-size:.92em}button[aria-pressed=true],#show{color:white;background:#235449}#show{padding:.45em .85em}section{display:flex;align-items:center;justify-content:space-between;padding:.45em 0;border-bottom:1px solid #d4d7d2}article{display:grid;gap:1em;grid-template-columns:1fr 1fr;padding-top:.65em}strong{display:block;margin:0 0 .38em;font-weight:650;font-size:.91em}b{font-size:1.01em}ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-between;border-bottom:1px solid #e9ebe9;padding:.35em .1em;font-size:.89em}li em{color:#4d635c;font-style:normal;font-size:.94em}li.wrong,li.wrong em{color:#963620;font-weight:600;background:#fff0e9}p{margin:.76em 0 0;font-size:.94em}footer{margin:1em 0;padding-top:.7em;border-top:1px solid #ddd;display:flex;gap:.5em;justify-content:space-around}footer button{background:none;text-decoration:underline;text-underline-offset:4px;font-size:.88em}footer[hidden]{display:none}.hint{font-size:.84em;color:#686965}#state{border-bottom:2px solid #235449;font-weight:600;padding-bottom:2px}button:focus-visible{outline:2px solid #8c401c} @media(min-width:440px){body{font-size:20px}main{padding:19px 24px}li{padding:.28em}footer{margin:.45em 0}}@media(max-width:350px){body{font-size:14px}}
+</style>
+<main>
+<header><small>周末摄影课　/　模拟签到</small><small>本地实验</small></header>
+<h1>下载的名单，能直接发证吗？</h1>
+<nav aria-label="查看哪一版"><button id="v0">没带改动</button><button id="v1">带上改动</button><button id="v2">修好空场</button></nav>
+<nav aria-label="场次"><button id="am">上午场</button><button id="pm">下午场</button><button id="toggle">已到场</button></nav>
+<section><div>网页显示　<span id="state"></span></div><button id="show">核对下载</button></section>
+<div id="result" aria-live="polite"></div>
+<footer hidden id="save"><button id="left">下载左表</button><button id="right">下载右表</button></footer>
+<div class="hint">数据是虚构的。点“已到场”可切换到“全部”。</div>
+</main>
+<script>
+"use strict";
+const rows=[["A01","林青","已到场"],["A02","莫远","未到场"],["A03","何雨","已到场"],["B01","林青","未到场"]];
+const el=id=>document.getElementById(id);
+let version=0,slot=0,attended=true;
+const current=()=>rows.filter(r=>r[0][0]==='AB'[slot]);
+const shown=()=>current().filter(r=>!attended||r[2]==='已到场');
+const resultFor=n=>n===0?current():n===1?(shown().length?shown():current()):shown();
+const pair=()=>[resultFor(1),resultFor(version)];
+function refresh(){
+ ["v0","v1","v2","am","pm","toggle"].forEach((k,i)=>el(k).setAttribute("aria-pressed",String(i<3?i===version:i<5?slot===i-3:attended)));
+ el('toggle').textContent=attended?'已到场':'全部';
+ el('state').textContent=shown().length+' 人';
+ el('result').replaceChildren();el('save').hidden=true
+}
+function draw(){
+ const [a,b]=pair(), block=document.createElement('article');
+ for(let i=0;i<2;i++){
+  const data=i?b:a, div=document.createElement('div'),label=document.createElement('strong');
+  label.textContent=(i?(version===2?'修正后':'接手方'):'修改方')+' · '+data.length+' 人';
+  div.append(label);
+  const ul=document.createElement('ul');
+  for(const [id,n,s] of data){
+   const li=document.createElement('li'),m=document.createElement('em');
+   li.append(id+' '+n);m.textContent=s;li.append(m);
+   if(attended&&s==='未到场')li.className='wrong';ul.append(li)
+  }
+  if(!data.length){let li=document.createElement('li');li.textContent='只有表头';ul.append(li)}
+  div.append(ul);block.append(div)
+ }
+ const line=document.createElement('p');
+ line.textContent=!attended?'选了全部，应保留未到场的记录。':!slot?(version===0?'右边多了莫远。两边的网页都只显示两人。':'两份名单都是林青和何雨。再试试下午场。'):(version===2?'右边只有表头。没人到场，就别发证。':'林青下午没来，两份文件却都列了她。');
+ el('result').replaceChildren(block,line);el('save').hidden=false
+}
+function download(i){
+ let contents=[['学号','姓名','签到'],...pair()[i]].map(row=>row.join(',')).join('\r\n')+'\r\n';
+ let file=new Blob(['\uFEFF',contents],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(file);a.download=i?'右表.csv':'左表.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+}
+for(let i=0;i<3;i++)el('v'+i).onclick=()=>{version=i;refresh()};
+el('am').onclick=()=>{slot=0;refresh()};el('pm').onclick=()=>{slot=1;refresh()};
+el('toggle').onclick=()=>{attended=!attended;refresh()};
+el('show').onclick=draw;el('left').onclick=()=>download(0);el('right').onclick=()=>download(1);refresh();window.ready=true;
+</script></html>
