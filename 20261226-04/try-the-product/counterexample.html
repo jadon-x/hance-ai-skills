@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>会议记录整理体验 · 本地样例</title>
+<style>
+:root {
+  --bg: #f6f7f8;
+  --panel: #ffffff;
+  --text: #252a30;
+  --muted: #7b8490;
+  --line: #e5e8ec;
+  --accent: #526fbd;
+  --accent-bg: #edf1fb;
+  --warning: #986c24;
+  --warning-bg: #fff5df;
+  --green: #38765a;
+  --green-bg: #eaf5ee;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "PingFang SC",
+    "Microsoft YaHei", sans-serif;
+  line-height: 1.65;
+}
+button, textarea { font: inherit; }
+button { cursor: pointer; }
+.page {
+  max-width: 1120px;
+  padding: 48px 24px 80px;
+  margin: auto;
+}
+.hero { margin-bottom: 28px; }
+.eyebrow {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+h1 { font-size: clamp(27px, 5vw, 40px); margin: 8px 0; }
+.subtitle { color: var(--muted); font-size: 14px; }
+.sample-tag {
+  display: inline-block;
+  background: var(--accent-bg);
+  color: var(--accent);
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 22px;
+  margin-bottom: 18px;
+}
+.panel-title {
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 125px;
+  padding: 15px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--text);
+  outline: none;
+}
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 13px;
+}
+.btn {
+  padding: 10px 17px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--text);
+}
+.btn.primary {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.btn:hover { filter: brightness(.97); }
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media(max-width:700px) {
+  .page { padding: 28px 15px 50px; }
+  .columns { grid-template-columns: 1fr; }
+  .panel { padding: 16px; }
+}
+.section-label {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.result {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 12px;
+}
+.result h3 { margin: 3px 0 12px; font-size: 19px; }
+.field {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.field:last-child { border: 0; }
+.field span:first-child { color: var(--muted); }
+.pending {
+  display: inline-block;
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.done {
+  display: inline-block;
+  color: var(--green);
+  background: var(--green-bg);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.raw {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.output { min-height: 170px; }
+footer {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  padding-top: 20px;
+}
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header class="hero">
+    <div class="eyebrow">MEETING → ACTION</div>
+    <h1>把会议内容，变成清晰待办。</h1>
+    <div class="subtitle">
+      粘贴会议记录，整理行动事项。没确定的信息，继续保留待定。
+    </div>
+    <p><span class="sample-tag">虚构样例 · 本地演示</span></p>
+  </header>
+
+  <section class="panel">
+    <div class="panel-title">会议记录</div>
+    <textarea id="source">周三找乐乐确认印刷，交稿时间没定。</textarea>
+    <div class="actions">
+      <button class="btn primary" id="run">
+        整理成待办
+      </button>
+      <button class="btn" id="change">
+        换一条样例
+      </button>
+      <button class="btn" id="reset">
+        恢复第一条
+      </button>
+    </div>
+    <div class="note">
+      仅在当前浏览器内处理。不会联网、上传、发送或通知任何人。
+    </div>
+  </section>
+
+  <div class="columns">
+
+    <section class="panel">
+      <div class="section-label">BASELINE · 原版</div>
+      <div class="panel-title">普通表单体验</div>
+      <div class="output" id="original">
+        <div class="raw">周三找乐乐确认印刷，交稿时间没定。</div>
+        <div class="note">
+          原始文字作为一条待办，未拆分字段。
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-label">REDESIGN · 新版</div>
+      <div class="panel-title">会议内容自动整理</div>
+      <div class="output" id="redesigned">
+        <div class="note">点击「整理成待办」查看本地演示结果。</div>
+      </div>
+    </section>
+
+  </div>
+
+  <section class="panel">
+    <div class="panel-title">体验差异</div>
+    <div class="field">
+      <span>原版</span>
+      <strong>保留原始输入</strong>
+    </div>
+    <div class="field">
+      <span>新版</span>
+      <strong>拆解行动与时间信息</strong>
+    </div>
+    <div class="field">
+      <span>信息不完整时</span>
+      <strong>显示待定，不擅自补全</strong>
+    </div>
+    <div class="field">
+      <span>外部操作</span>
+      <strong>无上传、通知、发送</strong>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="copy">
+        复制新版结果
+      </button>
+    </div>
+    <div class="note" id="copyStatus" aria-live="polite"></div>
+  </section>
+
+  <footer>
+    离线交互原型 · 所有演示数据均为虚构 · 不代表真实业务记录
+  </footer>
+</main>
+
+<script>
+const first =
+  "周三找乐乐确认印刷，交稿时间没定。";
+
+const second =
+  "周五把海报初稿发给阿杰，最终尺寸还没确认。";
+
+const source = document.getElementById("source");
+const original = document.getElementById("original");
+const redesigned = document.getElementById("redesigned");
+const copyStatus = document.getElementById("copyStatus");
+
+let latestResult = "";
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+// 仅演示明确的中文表达规则。
+// 不声称这是通用 AI 语义识别。
+function extract(text) {
+  const input = text.trim();
+
+  if (!input) return null;
+
+  const day = input.match(
+    /周[一二三四五六日天]|今天|明天|后天/
+  );
+
+  const pending = /没定|未定|待定|还没确认|尚未确定|未确认/.test(input);
+
+  let person = "原文未明确";
+  let action = input;
+
+  const findPerson = input.match(
+    /找([^，。；\s]+)确认([^，。；]+)/ 
+  );
+
+  const sendPerson = input.match(
+    /把(.+?)发给([^，。；\s]+)/
+  );
+
+  if (findPerson) {
+    person = findPerson[1];
+    action = "确认" + findPerson[2];
+  } else if (sendPerson) {
+    person = sendPerson[2];
+    action = "发送" + sendPerson[1];
+  }
+
+  let deadline = "原文未明确";
+
+  if (pending) {
+    deadline = "待定";
+  }
+
+  const result = {
+    action: action.replace(/[，。；]$/, ""),
+    person,
+    followup: day ? day[0] : "原文未明确",
+    deadline
+  };
+
+  return result;
+}
+
+function renderOriginal(text) {
+  original.innerHTML = `
+    <div class="section-label">原始输入</div>
+    <div class="raw">${escapeHTML(text || "暂无输入")}</div>
+    <div class="note">
+      将整段文字作为一个待办内容。
+      不主动拆分人物、行动或待定信息。
+    </div>
+  `;
+}
+
+function renderNew(text) {
+  const data = extract(text);
+
+  if (!data) {
+    redesigned.innerHTML =
+      '<div class="note">请输入会议文字后再整理。</div>';
+    latestResult = "";
+    return;
+  }
+
+  latestResult =
+    "行动：" + data.action + "\n" +
+    "关联人员：" + data.person + "\n" +
+    "跟进时间：" + data.followup + "\n" +
+    "交稿时间：" + data.deadline;
+
+  const deadlineHTML = data.deadline === "待定"
+    ? '<span class="pending">待定</span>'
+    : escapeHTML(data.deadline);
+
+  redesigned.innerHTML = `
+    <div class="section-label">整理结果 · 1 条待办</div>
+    <div class="result">
+      <span class="done">已生成演示卡片</span>
+      <h3>${escapeHTML(data.action)}</h3>
+      <div class="field">
+        <span>关联人员</span>
+        <strong>${escapeHTML(data.person)}</strong>
+      </div>
+      <div class="field">
+        <span>跟进时间</span>
+        <strong>${escapeHTML(data.followup)}</strong>
+      </div>
+      <div class="field">
+        <span>交稿时间</span>
+        <strong>${deadlineHTML}</strong>
+      </div>
+      <div class="note">
+        ${data.deadline === "待定"
+          ? "原文没有确定交稿时间，因此保留为待定。"
+          : "该字段仅按本地演示规则提取。"}
+      </div>
+    </div>
+    <div class="note">
+      原始内容：${escapeHTML(text)}
+    </div>
+  `;
+}
+
+function run() {
+  const value = source.value;
+  renderOriginal(value);
+  renderNew(value);
+  copyStatus.textContent = "";
+}
+
+document.getElementById("run").addEventListener(
+  "click", run
+);
+
+document.getElementById("change").addEventListener(
+  "click", () => {
+    source.value = source.value === first ? second : first;
+    run();
+  }
+);
+
+document.getElementById("reset").addEventListener(
+  "click", () => {
+    source.value = first;
+    run();
+  }
+);
+
+document.getElementById("copy").addEventListener(
+  "click", async () => {
+    if (!latestResult) {
+      copyStatus.textContent = "请先整理会议文字。";
+      return;
+    }
+
+    // 复制仅在用户主动点击后执行。
+    try {
+      await navigator.clipboard.writeText(latestResult);
+      copyStatus.textContent = "已复制当前演示结果。";
+    } catch {
+      copyStatus.textContent =
+        "当前浏览器不支持自动复制，请手动选择结果文字。";
+    }
+  }
+);
+
+// 初始化：两种体验使用相同输入。
+run();
+</script>
+</body>
+</html>
