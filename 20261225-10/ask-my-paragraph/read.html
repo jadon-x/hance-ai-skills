@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>原句陪练 · 这两句怎么说得通</title>
+<style>
+*{box-sizing:border-box}html{background:#f4f3ef;color:#252321;font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}body{margin:auto;max-width:570px;background:white;padding:10px 16px}
+button,textarea{font:inherit;color:inherit;border-radius:6px}button{cursor:pointer;border:1px solid #d5d4ce;padding:7px 11px;background:white;font-weight:600}button:active{background:#d5e8e6}button.p{background:#235855;color:white;border-color:#235855}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{padding-bottom:6px;border-bottom:1px solid #e6e3da}header b{font-size:18px}header small{color:#70543b}header button{border:none;padding:4px;color:#215650}
+h1,p,h2{margin:0}h1{font-size:19px}h2,small,label{font-size:14px;font-weight:580;color:#66615a}
+#essay{white-space:pre-wrap;font:18px/1.55 Georgia,STSong,serif;margin:6px 0 9px;overflow-wrap:anywhere}
+mark{background:#fff0c5;color:#292722;box-shadow:inset 0 -1px #d79c36}
+#prompt{background:#f1f6f4;padding:8px 12px;border-left:3px solid #397875;margin:7px 0}#q{font-size:19px;font-weight:660;line-height:1.45;overflow-wrap:anywhere}#n{color:#235855;font-weight:600;font-size:14px}
+textarea{display:block;background:#fff;font-size:16px;margin:4px 0 8px;width:100%;padding:6px 9px;border:1px solid #b8b4ad;resize:vertical;min-height:42px}
+#hint,#error{font-size:14px;color:#714715;margin:7px 0 0;line-height:1.45}#error{color:#a12f22;font-weight:600}#source{margin:8px 0 0}#setup{padding:12px 0}#setup p{font-size:15px;margin:6px 0 11px}footer{font-size:13px;color:#716d62;margin-top:8px}nav button{font-size:15px}
+[hidden]{display:none!important}
+#compare{border-top:1px solid #dccdbf;padding-top:8px;margin-top:8px}#why{font-size:15px;font-weight:600;color:#97451a;margin-top:5px}#compare h2{color:#292724;font-size:15px;margin-bottom:5px}#compare nav{justify-content:flex-start}#compare button{padding:3px 10px}#compare.checked nav{display:none}
+body.recheck #hint{margin:4px 0;font-size:13px}body.recheck #source{display:none}body.recheck #essay{margin:5px 0;line-height:1.43}body.recheck #prompt{margin:4px 0}body.recheck #compare{margin-top:5px;padding-top:4px}body.recheck #answer{min-height:35px;padding:3px 6px}body.recheck footer{margin-top:4px}
+</style></head>
+<body>
+<header><b>原句陪练</b><small id="badge">模拟作业 · 离线</small><button id="swap">换成我的</button></header>
+<section id="setup" hidden>
+<h1>先确认课程允许这样练习</h1>
+<p>不确定时先问老师。只用可分享的片段，去掉个人信息。网页在本地核引文，不联网、不调用模型。</p>
+<label for="my">① 粘贴你给 AI 看的原文</label>
+<textarea id="my" rows="4" maxlength="2800"></textarea>
+<p>把同一段原文和 SKILL.md 给允许使用的 AI，要求“只提一个问题，按练习页格式返回 JSON，不要代码框”。下一轮先给它你自己的回答。</p>
+<label for="packet">② 粘贴它返回的一道题（a、b、q）</label>
+<textarea id="packet" rows="4" maxlength="6000" placeholder='{"a":"第一处原文","b":"","q":"你是怎么想的？"}'></textarea>
+<nav><button id="back">返回</button><button id="check" class="p">核对原句再开练</button></nav><p role="alert" id="error"></p>
+</section>
+<main id="lesson">
+<h2 id="source">原文 · 黄色是这次问到的话</h2>
+<p id="essay"></p>
+<section id="prompt" aria-live="polite"><div id="n"></div><p id="q"></p></section>
+<label for="answer">先说一遍，再记下你的原话</label>
+<textarea id="answer" rows="2" maxlength="850" placeholder="你会怎么回答？"></textarea>
+<nav><button id="reset">重新练</button><button id="example">试用示例回答</button><button id="next" class="p">看追问</button></nav>
+<p id="hint" aria-live="polite"></p>
+<aside id="compare" hidden>
+<h2>回头查题 · 刚好二十分钟，原文要求让座吗？</h2>
+<nav><button id="yes">已经要求</button><button id="no">还没到</button></nav>
+<p id="why" role="status"></p>
+</aside></main>
+<footer>只核引文，不能认定作者。刷新清空。</footer>
+<script>
+'use strict';
+const $=s=>document.getElementById(s)
+const sample={"t": "我反对图书馆给座位限时。有人从早坐到晚，我觉得没什么。可我也赞成，离开座位超过二十分钟，就该把座位让出来。", "steps": [{"a": "有人从早坐到晚，我觉得没什么", "b": "离开座位超过二十分钟，就该把座位让出来", "q": "这两句放在一起，为什么说得通？"}, {"a": "有人从早坐到晚，我觉得没什么", "b": "离开座位超过二十分钟，就该把座位让出来", "q": "人坐了一天可以，空了二十分钟却不行，这两次你在给什么计时？"}, {"a": "离开座位超过二十分钟，就该把座位让出来", "b": "", "q": "你选二十分钟的依据是什么？"}], "replies": ["我最讨厌拿书占座。", "人坐在那儿，多久都行。我只想限制座位空着等人回来的时间。"]}
+let mode=0
+function validate(t,o){
+ if(typeof t!=='string'||!t.trim()||t.length>2800)throw Error('先贴一段可分享的原文，最多 2800 个字符。')
+ if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).sort().join(',')!=='a,b,q'||[o.a,o.b,o.q].some(v=>typeof v!=='string'))throw Error('请只给 a、b、q 三个文本字段。')
+ const {a,b,q}=o
+ if(!a.trim()||a!==a.trim()||b!==b.trim()||a.length>200||b.length>200)throw Error('先选一段原话，每处最多 200 字，不要带首尾空格。')
+ if(!q.trim()||q!==q.trim()||q.length>160||!(/^[^?？\r\n]+[?？]$/u.test(q)))throw Error('只放一道完整问句，末尾要有问号。')
+ for(const x of b?[a,b]:[a]){
+  if(t.indexOf(x)<0)throw Error('原文没有这句话。请对照原件，别改原文来迁就提问。')
+  if(t.indexOf(x)!==t.lastIndexOf(x))throw Error('同一句出现多次。请连前后几个字一起引。')
+ }
+ if(b&&t.indexOf(b)<t.indexOf(a)+a.length)throw Error('两处引文要按原文顺序，不能重叠。')
+ return b?[a,b]:[a]
+}
+function show(t,o,i){
+ const quotes=validate(t,o),el=$('essay');el.replaceChildren();let last=0
+ for(const quote of quotes){const at=t.indexOf(quote),m=document.createElement('mark');m.textContent=quote;el.append(document.createTextNode(t.slice(last,at)),m);last=at+quote.length}
+ el.append(document.createTextNode(t.slice(last)));mode=i
+ $('setup').hidden=true;$('lesson').hidden=false;$('swap').hidden=false
+ document.body.classList.toggle('recheck',i===1);$('answer').rows=i===1?1:2;
+ $('compare').hidden=i!==1;$('compare').className='';$('why').textContent=''
+ $('n').textContent=i<0?'你的练习题 · 已找到引句':['第一问 · Codex 实测','追问 · 刚才只说了态度','换个条件 · 说清区别以后'][i]
+ $('badge').textContent=i<0?'自带片段 · 离线':'模拟作业 · 离线'
+ $('q').textContent=o.q;$('answer').value='';$('example').hidden=i<0||i===2
+ $('next').hidden=i===2;$('next').textContent=i<0?'继续练':'看追问'
+ $('hint').textContent=i<0?'只核了原话有没有出现，问题中的推断请自己核对。':i===2?'样文没有给出数字的依据。没有记录，就保留这个空白。':i===1?'这道追问漏了两个字。先核原文，再往下练。':'示例是已保存的问答。自己答，请回到原对话继续。'
+}
+$('answer').oninput=()=>{if($('answer').value.length>16)$('answer').rows=3}
+function setup(){$('error').textContent='';$('lesson').hidden=true;$('setup').hidden=false;$('swap').hidden=true}
+$('swap').onclick=setup
+$('back').onclick=()=>{$('lesson').hidden=false;$('setup').hidden=true;$('swap').hidden=false}
+$('check').onclick=()=>{try{show($('my').value,JSON.parse($('packet').value),-1)}catch(e){$('error').textContent=e instanceof SyntaxError?'只贴一份完整 JSON，去掉代码框和说明。':e.message}}
+$('reset').onclick=()=>{$('my').value='';$('packet').value='';show(sample.t,sample.steps[0],0)}
+$('example').onclick=()=>{if(mode===0||mode===1){$('answer').rows=2;$('answer').value=sample.replies[mode];$('hint').textContent='已填入模拟回答。点“看追问”，再对照原文。'}}
+for(const id of ['yes','no'])$(id).onclick=()=>{if(mode===1){$('compare').className='checked';$('why').textContent=(id==='no'?'你发现了。':'再读一次。')+'原文写的是“超过二十分钟”。刚满二十分钟，还没超过。'}}
+$('next').onclick=()=>{
+ if(!$('answer').value.trim()){$('hint').textContent='先自己回答。演练也可以选“试用示例回答”。';return}
+ if(mode<0||$('answer').value!==sample.replies[mode]){$('hint').textContent='请把自己的回答交给原对话，带回下一问，点“换成我的”。本页不打分。';return}
+ if(mode<=1)show(sample.t,sample.steps[mode+1],mode+1)
+}
+$('reset').click()
+window.ready=true
+</script></body></html>
