@@ -1,0 +1,198 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>同一局，换个画风</title><style>
+*{box-sizing:border-box}body{margin:0;color:#282520;background:#fbfaf6;font:17px/1.55 -apple-system,"PingFang SC",sans-serif}main{max-width:780px;padding:18px;margin:auto}h1{font-size:27px;line-height:1.3;margin:6px 0 8px}h2{font-size:20px;margin:7px 0}header,small,footer{font-size:14px;color:#625d54}p{margin:6px 0 12px}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;padding:8px 12px;border:1px solid #c0b8a9;border-radius:7px;background:#fff;min-height:42px}button[aria-pressed=true],button.hot{color:white;background:#283943;border-color:#283943}button:focus-visible,canvas:focus-visible,textarea:focus-visible{outline:3px solid #ac4927}nav,.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}nav button{flex:1;padding:7px 3px}#tabs{margin-bottom:12px}#stage{width:100%;display:block;border-radius:9px;aspect-ratio:16/9;touch-action:none;cursor:ew-resize}#inspect{color:#904020;font-weight:650;padding:4px 0}#hint{min-height:40px}#note{font-size:16px;color:#4c4b42}#status{font-size:15px;margin-left:auto}#bar button{flex:1;padding:7px 3px}section{margin:14px 0}details{padding:13px 0;border-top:1px solid #d1cabd}summary{cursor:pointer;font-weight:650}textarea{width:100%;height:115px;resize:vertical;padding:10px;border:1px solid #aaa395;background:white;border-radius:8px;display:block;margin:7px 0 11px;font-size:16px}#q{height:175px}#out{height:340px}#error{color:#9f381d}#error:empty{display:none}footer{margin:20px 0}small{display:block}#cards canvas{display:block;width:100%;margin:5px auto 13px;border-radius:7px}#cards{margin:0}#l,#r{font-weight:650;padding:6px 17px}
+@media(max-width:480px){main{padding:13px}h1{font-size:24px}button,nav button{font-size:15px;padding:7px 7px}nav{gap:4px}#status{font-size:14px}#l,#r{padding:6px 12px}}
+</style></head><body><main>
+<header>韩策　/　游戏美术试验</header><h1>鱼掉下来的这一秒，哪版好认？</h1>
+<section id="playArea"><div id="hint">拖动小猫，接住整鱼，躲开鱼骨。暂停后换画风，位置不变。</div>
+<nav id="tabs"><button id="s0"></button><button id="s1"></button><button id="s2"></button></nav>
+<canvas id="stage" width="1440" height="810" tabindex="0" aria-label="游戏区。点击或拖动让猫走到目标位置，也可按方向键"></canvas>
+<div class="row"><button id="start" class="hot">接着玩</button><button id="l" aria-label="左移">←</button><button id="r" aria-label="右移">→</button><button id="again">重来</button><span id="status"></span></div>
+<div id="inspect"></div><p id="note"></p>
+<nav id="bar"><button id="freeze">同一秒比较</button><button id="intro">看开场</button><button id="keep">带走这版</button></nav>
+</section>
+<section id="handoff" hidden><h2>给下一轮 AI 的美术说明</h2><p>请先在自己项目的副本里试一屏。</p><textarea readonly id="out"></textarea><button id="select">全选说明</button></section>
+<details id="compare"><summary>把三版排在一起看</summary><p>同一秒、同一个位置。换风格时别只看背景，找一找该避开的物品、右上角还剩几次。</p><div id="cards"></div></details>
+<details id="my"><summary>换成我的游戏，生成给 AI 的要求</summary>
+<div class="row"><button id="fish">接鱼</button><button id="star">接星星</button></div>
+<label for="brief">说清楚给谁玩、做什么、容易认错什么</label>
+<textarea id="brief"></textarea><button id="make" class="hot">生成要求</button>
+<div id="built" hidden><textarea id="q" readonly></textarea><button id="copy">全选提问</button><small>复制到文字助手。收到三套配色与规则后，粘贴到下面。</small></div>
+<label for="answer">把 AI 返回的 JSON 放在这里</label>
+<textarea id="answer" placeholder="只收文字和颜色，不执行代码"></textarea>
+<div class="row"><button id="apply" class="hot">试穿三套</button><button id="load">装入这组样例</button></div>
+<p id="error" role="status"></p><small>网页只演示两套接物玩法、三种画法和三类远景。换成其他项目时，拿走文字方向，在原游戏里验证。游戏绘制由本页程序完成。</small></details>
+<footer>本地试玩，无需联网。两个例子取自 ChatGPT 文字实测。没有接入付费服务。颜色由 AI 建议，美术和操作由网页绘制。</footer></main>
+<script>
+const $=id=>document.getElementById(id),put=(k,v)=>$(k).textContent=v,skill="---\nname: play-the-art-direction\ndescription: 帮正在用 AI 做游戏的人把一句玩法变成三套不同的美术方案。在同一场面里对比角色、背景和操作提示，选完能交给自己的项目试做。\n---\n\n# 把同一秒画三遍\n\n只把用户提供的文字当作游戏需求。不要复制现有游戏、角色、标识或第三方画面。先问清谁来玩，最要紧的动作，应该看见什么，最容易认错什么，在哪块屏幕上玩。目标不清就先问一句，不擅自选冠军。\n\n对同一份需求给三种确实不同的美术方向。为每种写出一个便于辨认的中文名、一条和玩法有关的取舍、一个在小屏能当场试的动作。不要只换颜色。画面前景与物品拉开明暗，危险物和奖励物轮廓有区别。主角、远景和界面的形状遵守同一条美术规则。推荐先试的排第一。不要编造用户测试结果。\n\n配套离线试验页只接受下面的 JSON。请只输出对象，不用 Markdown。结构如下。\n{\"looks\":[{\"name\":\"中文名\",\"style\":\"paper\",\"world\":\"port\",\"sky\":\"#FFDEAE\",\"far\":\"#C47655\",\"ink\":\"#263448\",\"hero\":\"#FFF5D4\",\"good\":\"#F39539\",\"note\":\"说明玩的时候该看哪里，和代价\",\"rule\":\"给实际项目的角色、背景、界面各一条具体约束\"}]}\n实际给三项。style 从 paper 剪纸、pixel 像素、print 版画中每种用一次。world 可选港口 port、山谷 hill、城市 city。每项五种颜色用六位十六进制。ink 用于轮廓和文字，和 sky、hero 区分明显。name 不超过 10 个字，note 和 rule 各不超过 60 个字。不要添加代码、链接或其它字段。\n\n让用户把结果贴进 check.html 对比。这里用接鱼或接星星做试画，不会导入用户的关卡。让他暂停，同一位置换三种外观，再开一局，检查是否能分清目标与干扰物、是否看清余下机会、结算是否仍然像同一个世界。让他指出想留哪一个、不能接受哪一点，最后给一段能交给真实项目试一屏的说明。真实项目另行验证，不宣称已修改。",briefs=["做一个横屏小游戏，码头上的猫举着小筐，左右移动，接住鱼，避开鱼骨。手机上每局十几秒。希望有傍晚海港的温暖，第一眼能看清该接哪一个。","做个在教室投影玩的小游戏。小猫站在山顶接星星，避开石头。要能印成黑白活动单，后排也能看清，别靠颜色分辨。"],samples=[[{"name":"暖港剪纸","style":"paper","world":"port","sky":"#FFCF8A","far":"#B96C50","ink":"#263448","hero":"#FFF5D4","good":"#F2A12E","note":"落日剪纸港湾，金橙整鱼饱满，深蓝鱼骨尖锐，优先看清接鱼目标。","rule":"猫用圆润纸片；背景用夕阳分层剪影；计分框用深蓝粗边和米白数字。"},{"name":"夜港像素","style":"pixel","world":"port","sky":"#202B46","far":"#52627A","ink":"#111827","hero":"#FFF0C9","good":"#FFD45C","note":"夜幕初降，港灯点亮，亮黄整鱼饱满，青蓝鱼骨尖锐。","rule":"猫用粗颗粒像素；背景画暗色码头与灯火；计分框用亮米白数字和方形边框。"},{"name":"墨白渔港","style":"print","world":"port","sky":"#F2EBDD","far":"#C9C1B1","ink":"#202020","hero":"#FFFDF5","good":"#202020","note":"纯墨色与米白版画，整鱼用实心轮廓，鱼骨用镂空尖刺轮廓。","rule":"猫用粗墨线；背景用米白留白与墨色船影；计分框用墨底米白数字。"}],[{"name":"剪纸星峰","style":"paper","world":"hill","sky":"#F5F0E5","far":"#B8B8B8","ink":"#171717","hero":"#FFFFFF","good":"#D0D0D0","note":"先看猫爪和星星，石头用锯齿轮廓区分；剪纸层次清晰，但细节较少。","rule":"角色用圆角剪纸，山峰用阶梯形，星星用五角轮廓，石头用尖角块，界面用粗黑框。"},{"name":"像素登峰","style":"pixel","world":"hill","sky":"#EEEEEE","far":"#A0A0A0","ink":"#111111","hero":"#FFFFFF","good":"#C8C8C8","note":"用大像素突出猫、星星和石头；操作提示直观，但牺牲柔和感。","rule":"角色采用大块像素，星星保持五角形，石头保持方块锯齿，背景与界面统一像素网格。"},{"name":"黑白木刻","style":"print","world":"hill","sky":"#FFFFFF","far":"#B0B0B0","ink":"#151515","hero":"#FAFAFA","good":"#D5D5D5","note":"星星用放射线强调，石头用密集刻线表现；黑白辨识强，但画面更厚重。","rule":"猫用粗线木刻轮廓，山体用平行刻线，星星用留白，石头用交叉刻线，文字保持粗体。"}]]
+const cv=$('stage'),W=720,H=405,clamp=(v,x,y)=>Math.min(y,Math.max(x,v)),TAU=Math.PI*2
+let mode=0,pending=0,looks=samples[0],idx=0,state='pause',gameTime=1.64,score=0,lives=3,player=330,goal=330,tick=-1,readN=0,hits=[],bump=0,summary='',held=false,deadline=14,userBrief=briefs[0],nature=true
+let drops=Array.from({length:12},(_,i)=>({x:[165,493,320,581,193,389,269,519,112,341,583,223][i],good:![1,4,5,8,10].includes(i),at:2.18+i*1.03}))
+const dist=e=>e.at-gameTime
+function place(e){let v=1-dist(e)/2.44;return {x:e.x+15*Math.sin(dist(e)*2.8),y:22+244*(.12*v+.88*v*v),v}}
+function seed(m){let s=m;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}}
+function paint(surface,k){
+let a=looks[k],{style,world,sky,ink,far,hero,good}=a,px=style==='pixel',print=style==='print',tm=gameTime,rnd=seed(91),pix=px?3:1
+let c=surface.getContext('2d')
+let night=parseInt(sky.slice(1,3),16)<110,white=hero
+function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+function oval(x,y,rx,ry,color,edge,w=2){c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);finish(color,edge,w)}
+function finish(color,edge,w){if(color){c.fillStyle=color;c.fill()}if(edge){c.lineWidth=w;c.strokeStyle=edge;c.stroke()}}
+function path(pts,col,edge,w=2,closed=true){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));if(closed)c.closePath();finish(col,edge,w)}
+function line(pts,col,w=2){path(pts,null,col,w,false)}
+function txt(s,x,y,size,color,align='center'){c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.font='bold '+size+'px '+(print?'"Songti SC",serif':px?'monospace':'-apple-system,sans-serif');c.fillText(s,x,y)}
+function box(x,y,w,h,r,col,edge){c.beginPath();c.roundRect(x,y,w,h,px?0:r);finish(col,edge,3)}
+function art(){
+ c.lineJoin=px?'miter':'round';c.lineCap=px?'square':'round'
+ rect(0,0,W,H,sky)
+ if(!print){let grad=c.createLinearGradient(0,0,0,320);grad.addColorStop(0,sky);grad.addColorStop(1,far);rect(0,0,W,H,grad)}
+ let sx=px?116:print?550:502;let sy=px?103:123
+ oval(sx,sy,px?34:61,px?34:61,print?ink:hero)
+ if(night)oval(sx+14,sy-15,30,30,sky)
+ if(print)for(let i=0;i<21;i++)line([[sx-76,sy-51+i*5],[sx+74,sy-50+i*5]],sky,1.15)
+ if(px||mode){for(let i=0;i<45;i++){let x=rnd()*W,y=rnd()*165;c.globalAlpha=.35+.4*(.5+.5*Math.sin(i+tm*4));rect(x,y,3,3,night?hero:ink)}c.globalAlpha=1}
+ for(let i=0;i<7;i++){let x=(i*175+tm*4)%1000-140,y=48+rnd()*103;c.globalAlpha=print?.31:.52
+ if(px){rect(x,y,48,6,far);rect(x+13,y-6,27,6,far)}
+ else{line([[x,y],[x+76,y]],hero,6);line([[x+35,y-9],[x+105,y-9]],print?far:hero,3)}c.globalAlpha=1}
+ for(let j=0;j<3;j++){let pts=[[-4,340]];for(let i=-1;i<14;i++){let h=152+j*35+47*rnd();pts.push([i*60,h]);if(world==='hill')pts.push([i*60+27,h-48*rnd()])}pts.push([755,340]);c.globalAlpha=.24+j*.14;path(pts,j===2?ink:far);c.globalAlpha=1}
+ if(world!=='hill'){
+ for(let i=0;i<24;i++){let x=i*33-18,h=world==='city'?26+rnd()*108:10+rnd()*39;rect(x,240-h,31,h,far);path([[x-3,240-h],[x+16,226-h],[x+35,240-h]],ink);for(let m=0;m<h-11;m+=14)for(let j=0;j<2;j++){rect(x+6+j*13,246-h+m,6,7,rnd()>.52?hero:ink)}}
+ if(world==='port'){
+ c.save();c.translate(611,224);path([[-22,1],[-12,-88],[12,-88],[21,1]],hero,ink,4);path([[-18,-26],[-16,-45],[16,-45],[18,-26]],print?ink:far);rect(-19,-97,38,9,ink);rect(-13,-122,26,25,ink);rect(-8,-118,16,17,print?hero:good);path([[-20,-121],[0,-137],[20,-121]],ink);rect(-3,-148,5,17,ink);rect(-5,-20,10,21,ink)
+ c.globalAlpha=.27;path([[-9,-110],[-183,-95+Math.sin(tm)*19],[-183,-130+Math.sin(tm)*19]],hero);c.restore()}
+ rect(0,237,720,120,night?ink:far);for(let i=0;i<97;i++){let x=rnd()*720,y=rnd()*98+242;c.globalAlpha=.19+rnd()*.38;rect(x+Math.sin(tm*2+i)*6,y,rnd()*66+6,px?3:1.6,night?hero:(i%2?sky:ink))}c.globalAlpha=1
+ if(world==='port'){for(let i=0;i<3;i++){c.save();c.translate([82,245,570][i],259+i%2*30+Math.sin(tm*2+i)*3);c.scale(.88-i*.117,.88-i*.117);line([[0,-80],[0,0]],ink,4);path([[-5,-76],[-45,-8],[-5,-8]],hero,ink,2);path([[5,-54],[31,-8],[5,-8]],print?sky:good,ink,2);path([[-54,0],[50,0],[34,15],[-33,15]],ink);c.restore()}}
+ }else{for(let i=0;i<31;i++){let x=i*25-10,h=(1+Math.cos(x*.018))*25+10+rnd()*27;path([[x-24,338],[x,306-h],[x+24,338]],ink)}}
+ rect(0,335,W,70,ink)
+ for(let j=0;j<13;j++){rect(j*62+1,339,59,15,print?hero:far);rect(j*62+1,360,59,38,far);for(let z=0;z<5;z++)rect(j*62+4+8*rnd(),365+rnd()*31,15+rnd()*23,1.2,ink)}
+ if(print){for(let j=0;j<100;j++)line([[j*9,330],[j*9+22,302]],sky,1.23)}
+ if(!px)for(let j=0;j<2000;j++){c.globalAlpha=.075;rect(rnd()*W,rnd()*H,1+rnd()*2,1,j%2?ink:hero)}c.globalAlpha=1
+}
+
+let out=c,small
+if(px){small=document.createElement('canvas');small.width=240;small.height=135;c=small.getContext('2d');c.scale(1/3,1/3)}
+else c.setTransform(surface.width/W,0,0,surface.height/H,0,0)
+art()
+c.save();c.translate(player,337)
+let bob=Math.sin(tm*6)*2
+oval(0,4,63,8,'#0003')
+c.lineCap='round'
+for(let [color,width] of [[ink,19],[hero,11]]){
+ c.beginPath();c.moveTo(24,-10);c.bezierCurveTo(56,4,75,-48+bob*3,56,-43+bob*3);finish(null,color,width)}
+oval(0,-24,34,29,hero,ink,4)
+for(let j of [-1,1])oval(j*21,-1,13,7,hero,ink,4)
+c.translate(0,bob)
+path([[-34,-40],[-36,-85],[-15,-69],[12,-69],[35,-86],[34,-40]],hero,ink,4)
+oval(0,-45,39,28,hero,ink,4)
+for(let j of [-1,1]){
+ path([[j*30,-66],[j*29,-75],[j*20,-68]],far)
+ oval(j*15+Math.sign(goal-player)*3,-43,4,6,ink)
+ for(let l=0;l<2;l++)line([[j*29,-38+5*l],[j*49,-42+12*l]],ink,2.5)
+ oval(j*23,-35,5,2,far)
+}
+path([[-4,-39],[4,-39],[0,-34]],ink);line([[-7,-32],[-4,-31],[0,-34],[4,-31],[7,-32]],ink,2)
+path([[-50,-71],[50,-71],[39,-52],[-39,-52]],print?hero:far,ink,4)
+for(let j=-4;j<=4;j++)line([[j*10-3,-69],[j*10+1,-52]],ink,2)
+box(-53,-78,106,10,5,print?sky:good,ink)
+for(let j of [-1,1])oval(j*39,-55,8,10,hero,ink,3)
+c.restore()
+function item(e,x,y){
+ let v=e.good?good:ink
+ c.save();c.translate(x,y);c.rotate(.11*Math.sin(tm*5+x/50))
+ if(!mode){
+ if(e.good){
+ for(let [col,w] of [[hero,11],[ink,4]]){
+ path([[14,-2],[37,-18],[35,18],[13,3]],good,col,w)
+ oval(-4,0,29,18,good,col,w)}
+ oval(-16,-3,5,5,hero,ink,2);oval(-17,-3,2,2,ink)
+ line([[3,-7],[10,0],[3,6]],print?hero:ink,3)
+ }else{
+ for(let [col,w] of [[hero,13],[ink,5]]){
+ line([[-28,0],[22,0]],col,w)
+ for(let i=-1;i<=1;i++)line([[i*11+6,-14],[i*11,0],[i*11+6,14]],col,w)
+ line([[32,-12],[20,0],[32,12]],col,w)
+ path([[-37,0],[-18,-14],[-18,14]],ink,col,w)}
+ oval(-24,-1,3.6,3.6,hero)
+ }
+ }else{
+ let pts=Array.from({length:e.good?10:8},(_,j)=>{let t=j*TAU/(e.good?10:8)-1.57,r=e.good?(j%2?14:31):[24,25,28,25,20,29,25,21][j];return [r*Math.cos(t),r*Math.sin(t)]})
+ path(pts,v,hero,11);path(pts,print&&e.good?hero:v,ink,4)
+ if(!e.good){line([[-13,-2],[-5,-13],[5,-10]],hero,3);if(print)for(let i=0;i<4;i++)line([[-10+i*5,13],[-4+i*5,3]],hero,1.5)}
+ }
+ c.restore()
+}
+if(state!=='intro')for(let e of drops){let {x,y,v}=place(e);if(v>=0&&v<=1&&e.at>tm)item(e,x,y)}
+if(px){out.setTransform(1,0,0,1,0,0);out.imageSmoothingEnabled=false;out.drawImage(small,0,0,surface.width,surface.height);c=out;c.setTransform(surface.width/W,0,0,surface.height/H,0,0)}
+box(15,12,144,43,20,ink,hero);txt((mode?'星星  ':'整鱼  ')+score+' / 7',87,35,22,hero)
+box(563,12,141,43,20,ink,hero);txt('机会  '+lives+' / 3',634,35,22,hero)
+if(bump>tm){txt(hits.at(-1),player,235-(.65-bump+tm)*56,27,hero)}
+if(state==='end'||state==='intro'){
+ box(155,100,410,128,22,hero,ink)
+ txt(state==='end'?'接到 '+score+' / 7'+(mode?' 颗星':' 条鱼'):mode?'山顶拾星':'小猫的晚餐',360,144,39,ink)
+ txt(state==='end'?(lives?'还剩 '+lives+' 次机会':'机会用完了'):(mode?'接星星，躲石头':'接整鱼，躲鱼骨'),360,193,24,ink)
+}
+}
+const instructions=()=>mode?'拖动小猫，接住星星，躲开石头。暂停后换画风，位置不变。':'拖动小猫，接住整鱼，躲开鱼骨。暂停后换画风，位置不变。'
+function draw(){paint(cv,idx);put('status',gameTime.toFixed(1)+' 秒 · '+({intro:'开场',end:'结算',play:'进行中',pause:'暂停'})[state])}
+function cards(){if(!$('compare').open)return;let view=$('cards');view.replaceChildren();looks.forEach((e,i)=>{let t=document.createElement('b'),s=document.createElement('canvas');s.width=1080;s.height=608;t.textContent=e.name;view.append(t,s);paint(s,i)})}
+function render(){
+ put('hint',instructions());put('start',({intro:'开始',end:'再玩',play:'暂停',pause:'接着玩'})[state])
+ document.querySelector('h1').textContent=mode?'投影时，星星和石头分得清吗？':'鱼掉下来的这一秒，哪版好认？'
+ looks.forEach((e,i)=>{put('s'+i,e.name);$('s'+i).setAttribute('aria-pressed',String(i===idx))})
+ put('inspect',mode?'先看形状。去接五角星，避开深色石头。':(state==='pause'&&gameTime===1.64?'左边整条鱼，右边是鱼骨。':'看清鱼头后面，尖刺那条不要接。'))
+ put('note','AI 的建议 · '+looks[idx].note);draw();cards()
+}
+function reset(st,t=0){state=st;gameTime=t;score=0;lives=3;player=goal=330;tick=-1;hits=[];bump=0;readN=0;render()}
+function choose(i){idx=i;$('handoff').hidden=true;render()}
+function step(dt){
+ player+=clamp(goal-player,-518*dt,518*dt);gameTime+=dt
+ while(readN<drops.length&&drops[readN].at<=gameTime){
+ let e=drops[readN++]
+ if(Math.abs(e.x-player)<=53){
+ if(e.good)score++;else lives--
+ hits.push(e.good?'+1':'−1');bump=gameTime+.63
+ if(!lives)break
+ }}
+ if(!lives||gameTime>=deadline){gameTime=Math.min(deadline,gameTime);state='end';render()}
+}
+function animate(now){if(state!=='play')return
+ if(tick>=0)step(Math.min(.05,(now-tick)/1000));tick=now;draw()
+ if(state==='play')frame=requestAnimationFrame(animate)}
+let frame
+function toggle(){
+ cancelAnimationFrame(frame)
+ if(state==='play'){state='pause';render();return}
+ if(state!=='pause')reset('intro');state='play';tick=-1;$('compare').open=false;render();frame=requestAnimationFrame(animate)}
+function click(id,fn){$(id).onclick=fn}
+click('start',toggle);click('again',()=>{reset('intro');toggle()});click('intro',()=>reset('intro'))
+click('freeze',()=>reset('pause',1.64))
+for(let i=0;i<3;i++)click('s'+i,()=>choose(i))
+function move(x){goal=clamp(x,55,665)}
+click('l',()=>move(goal-90));click('r',()=>move(goal+90))
+window.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){move(goal+(e.key==='ArrowRight'?80:-80));e.preventDefault()}})
+function point(e){let b=cv.getBoundingClientRect();move((e.clientX-b.left)*720/b.width)}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(state!=='play')toggle();point(e)}
+cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId))point(e)}
+$('compare').ontoggle=()=>{if($('compare').open&&state==='play')toggle();cards()}
+function loadSample(i){pending=i;$('brief').value=briefs[i];$('built').hidden=true;$('answer').value='';put('error','');for(let a of [0,1])$(a?'star':'fish').setAttribute('aria-pressed',String(a===i))}
+click('fish',()=>loadSample(0));click('star',()=>loadSample(1))
+click('make',()=>{
+ if(!$('brief').value.trim()){put('error','请先写清要做的游戏。');return}
+ if(state==='play')toggle()
+ $('built').hidden=false;put('error','');$('q').value='这是我的游戏需求。请按下方 Skill 给我三份可用的方案，只回 JSON。\n'+$('brief').value.trim()+'\n\n'+skill
+})
+click('copy',()=>$('q').select());click('select',()=>$('out').select())
+click('keep',()=>{if(state==='play')toggle();let a=looks[idx];$('handoff').hidden=false;$('out').value=[userBrief,'先在项目副本中挑物件最多的一屏，按「'+a.name+'」试画。保留动作、速度、碰撞和计分逻辑。',a.rule,'天空、远景、深色、主角和目标依次用 '+[a.sky,a.far,a.ink,a.hero,a.good].join('、')+'。',a.note,'请把开始、操作和结算三屏一起给我看。按真实屏幕缩小，如果奖励和危险物容易混淆，先改轮廓。未经确认不要替换其余素材。'].join('\n')})
+click('apply',()=>{
+ try{
+ let a=JSON.parse($('answer').value.trim().replace(/^`{3}(json)?/i,'').replace(/`{3}$/,'')).looks
+ if(!$('brief').value.trim()||!Array.isArray(a)||a.length!==3||new Set(a.map(t=>t.style)).size!==3)throw 0
+ for(let t of a){
+ if(!['paper','pixel','print'].includes(t.style)||!['port','hill','city'].includes(t.world)||Object.keys(t).length!==10||!['name','note','rule'].every(q=>typeof t[q]==='string'&&t[q].trim()&&t[q].length<=(q==='name'?10:60)&&!/[<>]|https?:/i.test(t[q]))||!['sky','far','hero','good','ink'].every(q=>typeof t[q]==='string'&&/^#[a-f\d]{6}$/i.test(t[q])))throw 0
+ }
+ looks=a;mode=pending;idx=0;userBrief=$('brief').value.trim();$('handoff').hidden=true;put('error','已装入。回到上方，先比较同一秒。');reset('pause',1.64)
+ }catch{put('error','没换掉原版。检查玩法和三套 JSON。画法各用一次，名字限 10 字，说明各限 60 字，颜色用六位色号。')}
+})
+click('load',()=>{$('answer').value=JSON.stringify({looks:samples[pending]},null,2);$('apply').click()})
+function work(){return {mode,idx,state,gameTime,player,lives,score,title:looks[idx].name,spots:drops.slice(0,2).map(place),notice:$('error').textContent,prompt:$('q').value,output:$('handoff').hidden?'':$('out').value}}
+loadSample(0);reset('pause',1.64);window.loaded=true
+</script></body></html>
